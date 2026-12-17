@@ -42,6 +42,11 @@ export default function LabelScanSheet({
   const [geoBusy, setGeoBusy] = useState(false)
   const [existingId, setExistingId] = useState(null)
   const [error, setError] = useState('')
+  const [ocrDownloaded, setOcrDownloaded] = useState(
+    () =>
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem('titikpaket-ocr-downloaded') === '1',
+  )
 
   useEffect(
     () => () => {
@@ -103,6 +108,8 @@ export default function LabelScanSheet({
       setPinConfirmed(false)
       setGeoResults([])
       setExistingId(null)
+      localStorage.setItem('titikpaket-ocr-downloaded', '1')
+      setOcrDownloaded(true)
       setStage('review')
     } catch (err) {
       setError(err.message || 'Foto resi gagal dibaca.')
@@ -177,8 +184,13 @@ export default function LabelScanSheet({
   const ocrMark = (key) =>
     ocrFields.has(key) ? <span className="ocr-mark">dari foto</span> : null
 
+  const handleClose = () => {
+    resetForNext()
+    onClose()
+  }
+
   return (
-    <Sheet open={open} title="Foto resi" onClose={onClose}>
+    <Sheet open={open} title="Foto resi" onClose={handleClose}>
       <div className="label-scan">
         <p className="field-hint">
           Foto dibaca di perangkat ini dan tidak dikirim ke server. Hasil
@@ -189,6 +201,15 @@ export default function LabelScanSheet({
 
         {stage === 'pick' ? (
           <div className="label-pick">
+            {!ocrDownloaded ? (
+              <p className="field-hint">
+                Pemakaian pertama: mesin pembaca teks sekitar 8 MB diunduh
+                sekali lalu tersimpan di perangkat. Pemakaian berikutnya
+                memakai cache dan tidak mengunduh ulang selama data situs
+                tidak dibersihkan. Foto resi diperkecil sebelum dibaca dan
+                tidak disimpan permanen.
+              </p>
+            ) : null}
             <button
               type="button"
               className="btn btn--accent btn--block"
@@ -473,7 +494,7 @@ export default function LabelScanSheet({
             <button
               type="button"
               className="btn btn--ghost btn--block"
-              onClick={onClose}
+              onClick={handleClose}
             >
               Selesai
             </button>

@@ -321,7 +321,7 @@ async function preprocessImage(file) {
   }
   try {
     const bitmap = await createImageBitmap(file)
-    const maxSide = 2200
+    const maxSide = 2000
     const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
     if (scale >= 1 && file.size < 2_500_000) {
       bitmap.close?.()

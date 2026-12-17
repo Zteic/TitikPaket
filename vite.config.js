@@ -7,6 +7,18 @@ const base = process.env.VITE_BASE_PATH || '/'
 
 export default defineConfig({
   base,
+  build: {
+    rolldownOptions: {
+      output: {
+        // Mesin OCR dipisah ke chunk sendiri dan dimuat malas hanya saat
+        // Foto resi dipakai, tidak masuk bundle awal aplikasi.
+        manualChunks(id) {
+          if (id.includes('node_modules/tesseract.js')) return 'ocr'
+          return undefined
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -48,7 +60,24 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // Chunk OCR tidak di-precache, baru diunduh saat Foto resi dibuka.
+        globIgnores: ['**/ocr-*.js'],
         runtimeCaching: [
+          {
+            // Mesin OCR dan data bahasa diunduh sekali lalu tersimpan di
+            // perangkat, pemakaian berikutnya memakai cache.
+            urlPattern:
+              /^https:\/\/cdn\.jsdelivr\.net\/npm\/(tesseract\.js|tesseract\.js-core|@tesseract\.js-data)\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ocr-engine',
+              expiration: {
+                maxEntries: 12,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             urlPattern: /^https:\/\/tile\.openstreetmap\.org\/.*/i,
             handler: 'CacheFirst',

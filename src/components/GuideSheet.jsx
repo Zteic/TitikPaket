@@ -54,7 +54,11 @@ export default function GuideSheet({ open, onClose }) {
                   Tekan Foto resi di Dashboard, Paket, atau Penerima, lalu foto
                   label atau pilih dari galeri. Foto dibaca di perangkat ini
                   dan tidak dikirim ke server; pemakaian pertama butuh
-                  internet untuk mengunduh mesin OCR. Nama, alamat, nomor HP,
+                  internet untuk mengunduh mesin pembaca teks sekitar 8 MB
+                  sekali, lalu tersimpan di perangkat dan pemakaian
+                  berikutnya memakai cache selama data situs tidak
+                  dibersihkan. Foto resi diperkecil sebelum dibaca dan tidak
+                  disimpan permanen. Nama, alamat, nomor HP,
                   COD, dan nomor resi yang terbaca mengisi form, tetapi belum
                   tersimpan. Periksa dan koreksi dulu karena OCR bisa salah
                   baca, nomor tersamar tidak diisi sebagai nomor HP, dan nomor
