@@ -26,6 +26,7 @@ import {
 import { mergePhotoGallery, mergeRecipientUpdate } from './lib/uxSafety'
 import { formatScheduleDate, todayKey } from './lib/schedule'
 import { buildEnsurePreview } from './lib/uxRilis2'
+import { backupStatusInfo } from './lib/uxRilis3'
 import { formatRupiah } from './lib/utils'
 import {
   backupMeta,
@@ -58,6 +59,8 @@ export default function App() {
     updateRecipient,
     removeRecipient,
     ensureTodayDeliveries,
+    settings,
+    setStartPoint,
   } = usePackages()
   const { notify } = useToast()
 
@@ -92,6 +95,9 @@ export default function App() {
   const [recipientHistoryInit, setRecipientHistoryInit] = useState(null)
   const [ensurePreviewState, setEnsurePreviewState] = useState(null)
   const [navReturn, setNavReturn] = useState(null)
+  // Memilih titik awal di peta dari Pengaturan, dengan nama pilihan
+  // kurir misalnya Gudang. Null bila tidak sedang memilih.
+  const [pickingStartPoint, setPickingStartPoint] = useState(null)
   const migrationNotified = useRef(false)
 
   useEffect(() => {
@@ -222,7 +228,7 @@ export default function App() {
   }
 
   const openDetail = (pkgOrId) => {
-    if (movingId || pickingRecipient) return
+    if (movingId || pickingRecipient || pickingStartPoint) return
     const id = typeof pkgOrId === 'string' ? pkgOrId : pkgOrId?.id
     if (!id) return
     closeSheets()
@@ -319,6 +325,27 @@ export default function App() {
   const handleConfirmDraft = () => {
     if (!draftPoint) return
     const point = { lat: draftPoint.lat, lng: draftPoint.lng }
+    if (pickingStartPoint) {
+      const previous = settings.startPoint
+      const label = pickingStartPoint.label || 'Gudang'
+      if (
+        previous &&
+        !window.confirm(
+          `Ganti titik awal ${previous.label} menjadi ${label} di titik peta ini? Titik awal mengalahkan lokasi sekarang untuk urutan rute.`,
+        )
+      ) {
+        return
+      }
+      setPickingStartPoint(null)
+      clearDraft()
+      setStartPoint({ ...point, label })
+      setSettingsOpen(true)
+      notify(`Titik awal ${label} disimpan dari peta.`, 'default', {
+        label: 'Urungkan',
+        onClick: () => setStartPoint(previous),
+      })
+      return
+    }
     if (
       returnToFormAfterPick(
         point,
@@ -332,6 +359,13 @@ export default function App() {
   }
 
   const handleCancelDraft = () => {
+    if (pickingStartPoint) {
+      setPickingStartPoint(null)
+      clearDraft()
+      setSettingsOpen(true)
+      notify('Memilih titik awal dibatalkan, titik awal lama tidak berubah.')
+      return
+    }
     if (
       returnToFormAfterPick(
         null,
@@ -781,6 +815,23 @@ export default function App() {
     setTab('packages')
   }
 
+  const handleOpenPackageFilter = (date, status) => {
+    if (!date) return
+    setRouteOpen(false)
+    setRouteFocus(null)
+    setPackageDatePreset({ date, status, ts: Date.now() })
+    setTab('packages')
+  }
+
+  const handlePickStartPoint = (label) => {
+    setSettingsOpen(false)
+    closeSheets()
+    setRouteOpen(false)
+    setPickingStartPoint({ label: String(label || 'Gudang').trim() || 'Gudang' })
+    setTab('map')
+    notify('Tap peta atau tombol tambah untuk memilih titik awal, lalu tekan Gunakan lokasi.')
+  }
+
   const handleOpenRoutePackage = (pkg) => {
     if (!pkg) return
     closeSheets()
@@ -793,6 +844,10 @@ export default function App() {
   const handleTabChange = (next) => {
     // Pindah tab saat memilih titik sama dengan batal: kembali ke form
     // asal dengan draft utuh, bukan membuang isian.
+    if (pickingStartPoint) {
+      setPickingStartPoint(null)
+      clearDraft()
+    }
     if ((movingId && moveReturn) || (pickingRecipient && recipientForm)) {
       returnToFormAfterPick(
         null,
@@ -1158,6 +1213,13 @@ export default function App() {
     setRecipientDetailId(id)
   }
 
+  const backupStale = useMemo(() => {
+    if (!packages.length && !recipients.length) return false
+    return backupStatusInfo(backupMeta().lastExportedAt).stale
+    // settingsOpen ikut jadi pemicu baca ulang setelah backup dibuat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packages.length, recipients.length, settingsOpen])
+
   const storageBanner = storageError ? (
     <div className="storage-banner" role="alert">
       <Icon name="alert" size={18} />
@@ -1213,8 +1275,8 @@ export default function App() {
           <Icon name="pin" size={20} filled />
         </span>
         <div className="brand">
-          <strong>KurirPin</strong>
-          <span>Pin point kurir paket</span>
+          <strong>TitikPaket</strong>
+          <span>Pin penerima dan rute antar kurir</span>
         </div>
 <button
           type="button"
@@ -1228,12 +1290,17 @@ export default function App() {
         </button>
         <button
           type="button"
-          className="header-btn"
+          className="header-btn header-btn--settings"
           onClick={() => setSettingsOpen(true)}
-          aria-label="Buka pengaturan"
-          title="Pengaturan"
+          aria-label={
+            backupStale
+              ? 'Buka pengaturan, backup sudah basi'
+              : 'Buka pengaturan'
+          }
+          title={backupStale ? 'Pengaturan, backup sudah basi' : 'Pengaturan'}
         >
           <Icon name="settings" size={21} />
+          {backupStale ? <span className="header-badge" aria-hidden="true" /> : null}
         </button>
       </header>
       {storageBanner}
@@ -1260,6 +1327,7 @@ export default function App() {
                 movingId={movingId}
                 selectedId={detailId || recipientDetailId}
                 pickingRecipient={pickingRecipient}
+                pickingStartPoint={pickingStartPoint}
                 draftPoint={draftPoint}
                 crosshair={crosshair}
                 onMapClick={handleMapClick}
@@ -1299,6 +1367,7 @@ export default function App() {
                 onAddManual={openAddManual}
                 onOpenGuide={handleOpenGuide}
                 onOpenDate={handleOpenPackageDate}
+                onOpenPackageFilter={handleOpenPackageFilter}
                 onOpenRoute={handleOpenRoute}
                 onOpenDetail={openDetail}
                 onStartNavigation={handleStartNavigation}
@@ -1408,6 +1477,7 @@ export default function App() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onOpenGuide={handleOpenGuide}
+        onPickStartPoint={handlePickStartPoint}
       />
 <GuideSheet
         open={guideOpen}

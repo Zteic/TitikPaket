@@ -7,7 +7,7 @@ import QuantityInput from './QuantityInput'
 import { geocodeAddress, recognizePackageLabel } from '../lib/labelOcr'
 import { formatScheduleDate, todayKey } from '../lib/schedule'
 import { findDuplicateTracking } from '../lib/uxRilis2'
-import { formatCoordinate, formatRupiah } from '../lib/utils'
+import { formatRupiah } from '../lib/utils'
 import { DiscardConfirm, ConfirmDialog } from './ConfirmDialog'
 import { recipientKey } from '../lib/recipient'
 import { isDirty, recipientChanges } from '../lib/uxSafety'
@@ -548,7 +548,7 @@ export default function LabelScanSheet({
                 <Icon name="pin" size={16} />
                 <span>
                   {point
-                    ? `${formatCoordinate(point.lat)}, ${formatCoordinate(point.lng)}`
+                    ? 'Pin usulan sudah ditandai di peta, periksa posisinya'
                     : 'Belum ada titik, tap peta untuk menentukan'}
                 </span>
               </div>

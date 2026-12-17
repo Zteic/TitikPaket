@@ -769,7 +769,7 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
             {pkg.trackingNumber ? `, resi ${pkg.trackingNumber}` : ''}.
             {nextPackage
               ? ` Berikutnya: ${nextPackage.name}.`
-              : ' Ini stop aktif terakhir pada tanggal ini.'}
+              : ' Ini titik antar aktif terakhir pada tanggal ini.'}
           </p>
           {pkg.codAmount > 0 ? (
             <label className="label-confirm">
@@ -892,8 +892,8 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
           ) : null}
           <p className="field-hint">
             {nextPackage
-              ? `Setelah ditandai gagal, navigasi lanjut ke stop berikutnya: ${nextPackage.name}.`
-              : 'Tidak ada stop aktif berikutnya pada tanggal ini.'}
+              ? `Setelah ditandai gagal, navigasi lanjut ke titik antar berikutnya: ${nextPackage.name}.`
+              : 'Tidak ada titik antar aktif berikutnya pada tanggal ini.'}
           </p>
         </div>
       </Sheet>

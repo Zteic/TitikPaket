@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 
 const FOCUSABLE =
@@ -6,6 +6,8 @@ const FOCUSABLE =
 
 export default function Sheet({ open, title, onClose, children, footer }) {
   const sheetRef = useRef(null)
+  const dragRef = useRef(null)
+  const [dragY, setDragY] = useState(0)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
@@ -63,8 +65,38 @@ export default function Sheet({ open, title, onClose, children, footer }) {
         aria-label={title}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
+        style={
+          dragY
+            ? { transform: `translateY(${dragY}px)`, transition: 'none' }
+            : undefined
+        }
       >
-        <div className="sheet-handle" aria-hidden="true" />
+        <div
+          className="sheet-handle-zone"
+          aria-hidden="true"
+          onPointerDown={(event) => {
+            dragRef.current = { y: event.clientY }
+            event.currentTarget.setPointerCapture?.(event.pointerId)
+          }}
+          onPointerMove={(event) => {
+            if (!dragRef.current) return
+            setDragY(Math.max(0, event.clientY - dragRef.current.y))
+          }}
+          onPointerUp={() => {
+            const shouldClose = dragY > 90
+            dragRef.current = null
+            setDragY(0)
+            // Jalur tutup yang sama dengan backdrop dan tombol tutup,
+            // jadi dirty check form tetap bertanya sebelum membuang.
+            if (shouldClose) onClose?.()
+          }}
+          onPointerCancel={() => {
+            dragRef.current = null
+            setDragY(0)
+          }}
+        >
+          <div className="sheet-handle" />
+        </div>
         <header className="sheet-header">
           <h2>{title}</h2>
           <button

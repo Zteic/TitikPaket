@@ -263,7 +263,7 @@ export default function RecipientDetailSheet({
             </div>
             <p className="detail-sub">
               {recipient.phone || 'Tanpa nomor telepon'}
-              {distance !== null ? ` • ${formatDistance(distance)} dari lokasi Anda` : ''}
+              {distance !== null ? ` • ${formatDistance(distance)} garis lurus dari lokasi Anda` : ''}
             </p>
           </div>
           {todayOrder ? <StatusBadge status={todayOrder.status} short /> : null}
@@ -451,7 +451,10 @@ export default function RecipientDetailSheet({
               </label>
               <p className="field-hint" id="private-note-hint">
                 Hanya untuk Anda sebagai kurir. Tidak tampil di card, tidak ikut
-                ekspor CSV, dan tidak ditampilkan ke penerima.
+                ekspor CSV, dan tidak ditampilkan ke penerima.{' '}
+                <span aria-label={`${privateNote.length} dari ${PRIVATE_NOTE_MAX} karakter`}>
+                  {privateNote.length}/{PRIVATE_NOTE_MAX} karakter
+                </span>
               </p>
               <div className="private-note-actions">
                 {noteDirty ? (
