@@ -8,6 +8,7 @@ import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery
 import RecipientPhotoField from './RecipientPhotoField'
 import { aggregateRating, ratingTagLabels } from '../lib/rating'
 import { formatScheduleDate, todayKey } from '../lib/schedule'
+import { attemptLabel } from '../lib/attempts'
 import { formatDate, formatRupiah, telLink, waLink } from '../lib/utils'
 import { PRIVATE_NOTE_MAX } from '../lib/storage'
 
@@ -172,6 +173,11 @@ export default function RecipientDetailSheet({
                             ? ` • COD ${formatRupiah(pkg.codAmount)}`
                             : ''}
                           {pkg.note ? ` • ${pkg.note}` : ''}
+                          {pkg.attempts?.length ? (
+                            <span className="history-attempts">
+                              Percobaan: {pkg.attempts.map((attempt) => `${formatScheduleDate(attempt.date)} ${attemptLabel(attempt)}`).join('; ')}
+                            </span>
+                          ) : null}
                           {finished ? (
                             <span className="history-rating">
                               <RatingBadge rating={pkg.courierRating} />

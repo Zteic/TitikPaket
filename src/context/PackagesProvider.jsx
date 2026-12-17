@@ -18,6 +18,7 @@ import {
 import { clearProofs, clearRecipientPhotos } from '../lib/proofs'
 import { todayKey } from '../lib/schedule'
 import { buildTodayDeliveries } from '../lib/deliveries'
+import { reschedulePatch, withAttempt } from '../lib/attempts'
 import { nowIso } from '../lib/utils'
 import PackagesContext from './packagesContext'
 
@@ -75,9 +76,10 @@ export default function PackagesProvider({ children }) {
         if (pkg.id !== id) return pkg
         // Route every patch through the normalizer so an invalid status,
         // coordinate, quantity, or COD amount can never reach storage.
+        const effectivePatch = withAttempt(pkg, patch)
         const normalized = normalizePackage({
           ...pkg,
-          ...patch,
+          ...effectivePatch,
           id: pkg.id,
           createdAt: pkg.createdAt,
           updatedAt: nowIso(),
@@ -94,6 +96,16 @@ export default function PackagesProvider({ children }) {
   const setStatus = useCallback(
     (id, status) => updatePackage(id, { status }),
     [updatePackage],
+  )
+
+  const reschedulePackage = useCallback(
+    (id, date) => {
+      const pkg = packages.find((item) => item.id === id)
+      if (!pkg || pkg.status !== 'failed') return false
+      updatePackage(id, reschedulePatch(pkg, date))
+      return true
+    },
+    [packages, updatePackage],
   )
 
   const setDeliverySequence = useCallback((orderedIds) => {
@@ -198,6 +210,10 @@ export default function PackagesProvider({ children }) {
     setSettings((prev) => ({ ...prev, theme: theme === 'dark' ? 'dark' : 'light' }))
   }, [])
 
+  const setBatterySaver = useCallback((enabled) => {
+    setSettings((prev) => ({ ...prev, batterySaver: enabled === true }))
+  }, [])
+
   const setTextSize = useCallback((textSize) => {
     setSettings((prev) => ({
       ...prev,
@@ -246,6 +262,7 @@ export default function PackagesProvider({ children }) {
       updatePackage,
       removePackage,
       setStatus,
+      reschedulePackage,
       setDeliverySequence,
       resetDeliverySequence,
       addRecipient,
@@ -257,6 +274,7 @@ export default function PackagesProvider({ children }) {
       setStartPoint,
       setTheme,
       setTextSize,
+      setBatterySaver,
       locate,
     }),
     [
@@ -271,6 +289,7 @@ export default function PackagesProvider({ children }) {
       updatePackage,
       removePackage,
       setStatus,
+      reschedulePackage,
       setDeliverySequence,
       resetDeliverySequence,
       addRecipient,
@@ -282,6 +301,7 @@ export default function PackagesProvider({ children }) {
       setStartPoint,
       setTheme,
       setTextSize,
+      setBatterySaver,
       locate,
     ],
   )

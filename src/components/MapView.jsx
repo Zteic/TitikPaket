@@ -73,6 +73,7 @@ export default function MapView({
   follow,
   followZoom = 17,
   autoFit = true,
+  reducedMotion = false,
   myPos,
   focus,
   instanceRef,
@@ -326,8 +327,12 @@ export default function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !focus) return
-    map.flyTo([focus.lat, focus.lng], focus.zoom || 17, { duration: 0.6 })
-  }, [focus])
+    if (reducedMotion) {
+      map.setView([focus.lat, focus.lng], focus.zoom || 17, { animate: false })
+    } else {
+      map.flyTo([focus.lat, focus.lng], focus.zoom || 17, { duration: 0.6 })
+    }
+  }, [focus, reducedMotion])
 
   return <div ref={containerRef} className="map-canvas" aria-label="Peta lokasi penerima dan paket" />
 }

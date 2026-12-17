@@ -11,7 +11,7 @@ import {
   summarizeCod,
 } from '../lib/reporting'
 import { formatRupiah } from '../lib/utils'
-import { todayKey } from '../lib/schedule'
+import { formatScheduleDate, todayKey, tomorrowKey } from '../lib/schedule'
 import { backupMeta } from '../lib/storage'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -77,13 +77,14 @@ function backupStatus(lastExportedAt) {
 }
 
 export default function DashboardPage({
+  onOpenLabelScan,
   onOpenDate,
   onOpenRoute,
   onOpenTab,
   onOpenDetail,
   onStartNavigation,
 }) {
-  const { packages, recipients, settings, myPos } = usePackages()
+  const { packages, recipients, settings, myPos, reschedulePackage } = usePackages()
   const { notify } = useToast()
   const today = todayKey()
   const report = useMemo(() => buildSevenDayReport(packages, today), [packages, today])
@@ -130,6 +131,14 @@ export default function DashboardPage({
       })
     return [...found.values()]
   }, [recipients, packages, todayPackages])
+
+  const failedUnscheduled = useMemo(
+    () =>
+      packages
+        .filter((pkg) => pkg.status === 'failed')
+        .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate)),
+    [packages],
+  )
 
   const handleDownloadCsv = () => {
     if (!packages.length) return
@@ -237,7 +246,11 @@ export default function DashboardPage({
       </section>
 
       <section className="dash-quick" aria-label="Akses cepat">
-        <button type="button" className="btn btn--accent" onClick={onOpenRoute}>
+        <button type="button" className="btn btn--accent" onClick={onOpenLabelScan}>
+          <Icon name="camera" size={16} />
+          Foto resi
+        </button>
+        <button type="button" className="btn btn--ghost" onClick={onOpenRoute}>
           <Icon name="route" size={16} />
           Rute hari ini
         </button>
@@ -258,6 +271,50 @@ export default function DashboardPage({
           Paket
         </button>
       </section>
+
+      {failedUnscheduled.length ? (
+        <section className="dash-card" aria-label="Paket gagal belum dijadwalkan ulang">
+          <div className="report-head">
+            <div>
+              <span className="report-eyebrow">Perlu dijadwalkan ulang</span>
+              <h2>Paket gagal antar</h2>
+            </div>
+            <div className="report-rate">
+              <strong>{failedUnscheduled.length}</strong>
+              <span>paket</span>
+            </div>
+          </div>
+          <div className="failed-list">
+            {failedUnscheduled.slice(0, 5).map((pkg) => (
+              <div key={pkg.id} className="failed-item">
+                <button
+                  type="button"
+                  className="failed-main"
+                  onClick={() => onOpenDetail?.(pkg)}
+                >
+                  <strong>{pkg.name}</strong>
+                  <span>
+                    {formatScheduleDate(pkg.deliveryDate)}
+                    {pkg.failureReason ? ` • ${pkg.failureReason}` : ''}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => {
+                    if (reschedulePackage(pkg.id, tomorrowKey())) {
+                      notify(`${pkg.name} dijadwalkan ulang besok.`)
+                    }
+                  }}
+                >
+                  <Icon name="calendar" size={15} />
+                  Besok
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="dash-card report-card" aria-label="Performa tujuh hari terakhir">
         <div className="report-head">

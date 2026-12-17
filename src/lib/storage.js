@@ -13,6 +13,7 @@ import {
 import { migrateLegacyPackages } from './recipient'
 import { dateKey } from './schedule'
 import { createId } from './utils'
+import { normalizeAttempts } from './attempts'
 
 function safeParse(raw, fallback) {
   if (!raw) return fallback
@@ -102,6 +103,8 @@ export function normalizePackage(input) {
     deliveryDate: normalizeDateKey(input?.deliveryDate, dateKey(new Date(created))),
     quantity,
     codAmount: normalizeCodAmount(input),
+    trackingNumber: String(input?.trackingNumber || '').trim().slice(0, 40),
+    attempts: normalizeAttempts(input?.attempts),
     deliveryOrder,
     // Penilaian kurir per pesanan selesai; privat, ikut backup JSON,
     // tidak ikut ekspor CSV. Data lama tanpa field ini aman.
@@ -253,9 +256,14 @@ export function loadSettings() {
         : null
     const theme = THEMES.includes(parsed?.theme) ? parsed.theme : 'light'
     const textSize = TEXT_SIZES.includes(parsed?.textSize) ? parsed.textSize : 'normal'
-    return { startPoint, theme, textSize }
+    return {
+      startPoint,
+      theme,
+      textSize,
+      batterySaver: parsed?.batterySaver === true,
+    }
   } catch {
-    return { startPoint: null, theme: 'light', textSize: 'normal' }
+    return { startPoint: null, theme: 'light', textSize: 'normal', batterySaver: false }
   }
 }
 

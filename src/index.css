@@ -4482,3 +4482,66 @@ html[data-theme='dark'] .dash-next:hover {
 .detail-actions--backup { margin-top: 8px; }
 .dash-next-nav { margin-top: 10px; }
 .nav-backup-link { align-self: flex-start; margin-top: 8px; }
+
+/* Foto resi OCR, jadwal ulang, riwayat percobaan. */
+.label-scan { display: grid; gap: 14px; }
+.label-pick, .label-saved { display: grid; gap: 10px; }
+.label-reading { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.label-preview {
+  width: 100%; max-height: 280px; object-fit: contain;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2, var(--surface));
+}
+.label-progress {
+  width: 100%; height: 8px; overflow: hidden; border-radius: 999px;
+  background: var(--border);
+}
+.label-progress span { display: block; height: 100%; background: var(--accent); transition: width .25s ease; }
+.ocr-mark {
+  display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+  font-size: .68rem; font-weight: 700; color: var(--accent);
+  border: 1px solid currentColor; vertical-align: middle;
+}
+.label-geo-results { display: grid; gap: 6px; margin-top: 8px; }
+.label-geo-result {
+  display: flex; gap: 8px; align-items: flex-start; text-align: left;
+  padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--text); cursor: pointer;
+}
+.label-geo-result.is-active { border-color: var(--accent); }
+.label-map {
+  position: relative; height: 260px; margin-top: 10px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 12px;
+}
+.label-map .map-canvas { position: absolute; inset: 0; }
+.label-confirm { display: flex; gap: 9px; align-items: center; margin-top: 10px; font-weight: 600; }
+.label-confirm input { width: 20px; height: 20px; accent-color: var(--accent); }
+.label-raw pre {
+  white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto;
+  padding: 10px; border: 1px solid var(--border); border-radius: 10px;
+  font-size: .78rem; background: var(--surface-2, var(--surface));
+}
+.reschedule-box, .attempts-box {
+  display: grid; gap: 8px; margin-top: 12px; padding: 12px;
+  border: 1px solid var(--border); border-radius: 12px;
+}
+.reschedule-box input[type='date'] {
+  min-height: 36px; padding: 6px 8px; border: 1px solid var(--border);
+  border-radius: 9px; background: var(--surface); color: var(--text);
+}
+.attempts-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.attempts-list li { display: flex; justify-content: space-between; gap: 12px; }
+.history-attempts { display: block; margin-top: 4px; font-size: .78rem; color: var(--muted); }
+.failed-list { display: grid; gap: 8px; }
+.failed-item { display: flex; gap: 8px; align-items: center; }
+.failed-main {
+  flex: 1; display: grid; gap: 2px; text-align: left; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 11px;
+  background: var(--surface); color: var(--text); cursor: pointer;
+}
+.failed-main span { font-size: .8rem; color: var(--muted); }
+.dash-quick { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 480px) {
+  .dash-quick { grid-template-columns: repeat(2, 1fr); }
+  .label-map { height: 230px; }
+  .reschedule-box .btn-row { flex-wrap: wrap; }
+}
