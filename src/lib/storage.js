@@ -111,6 +111,7 @@ export function normalizePackage(input) {
     // tidak ikut ekspor CSV. Data lama tanpa field ini aman.
     courierRating: normalizeRating(input?.courierRating),
     courierRatingTags: normalizeRatingTags(input?.courierRatingTags),
+    isExample: input?.isExample === true,
     courierRatedAt: (() => {
       const ts = Number(input?.courierRatedAt)
       return normalizeRating(input?.courierRating) &&
@@ -157,6 +158,7 @@ export function normalizeRecipient(input) {
       rating && Number.isFinite(ratedAtRaw) && ratedAtRaw > 0 ? ratedAtRaw : null,
     // Catatan pribadi kurir + arsip; data lama tanpa field ini aman.
     privateNote: normalizePrivateNote(input?.privateNote),
+    isExample: input?.isExample === true,
     archivedAt: normalizeArchivedAt(input?.archivedAt),
     createdAt: created,
     updatedAt: Number(input?.updatedAt) || created,
@@ -236,7 +238,7 @@ export function loadInitialData() {
   return { packages: cleaned, recipients, migratedCount: 0 }
 }
 
-export const THEMES = ['light', 'dark']
+export const THEMES = ['system', 'light', 'dark']
 export const TEXT_SIZES = ['normal', 'large', 'xlarge']
 
 export function loadSettings() {
@@ -251,7 +253,7 @@ export function loadSettings() {
             label: String(start.label || 'Titik awal'),
           }
         : null
-    const theme = THEMES.includes(parsed?.theme) ? parsed.theme : 'light'
+    const theme = THEMES.includes(parsed?.theme) ? parsed.theme : 'system'
     const textSize = TEXT_SIZES.includes(parsed?.textSize) ? parsed.textSize : 'normal'
     return {
       startPoint,
@@ -260,13 +262,20 @@ export function loadSettings() {
       batterySaver: parsed?.batterySaver === true,
     }
   } catch {
-    return { startPoint: null, theme: 'light', textSize: 'normal', batterySaver: false }
+    return { startPoint: null, theme: 'system', textSize: 'normal', batterySaver: false }
   }
 }
 
 export function applyDisplaySettings(settings) {
   const root = document.documentElement
-  const theme = THEMES.includes(settings?.theme) ? settings.theme : 'light'
+  const preference = THEMES.includes(settings?.theme) ? settings.theme : 'system'
+  const systemDark =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  const theme =
+    preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
+  root.dataset.themePreference = preference
   const textSize = TEXT_SIZES.includes(settings?.textSize)
     ? settings.textSize
     : 'normal'
@@ -326,7 +335,7 @@ export function markGuideSeen() {
 
 export function buildBackup(packages, recipients) {
   return {
-    app: 'KurirPin',
+    app: 'TitikPaket',
     version: 2,
     exportedAt: new Date().toISOString(),
     packages,
@@ -365,4 +374,25 @@ export function parseBackup(rawText) {
   )
 
   return { packages, recipients }
+}
+
+// Satu jalan unduh backup untuk Dashboard dan Pengaturan. Ditandai
+// berhasil hanya setelah file benar-benar dibuat dan unduhan dimulai.
+// Foto tidak ikut file backup.
+export function downloadBackupFile(packages, recipients) {
+  const data = buildBackup(packages, recipients)
+  const text = JSON.stringify(data, null, 2)
+  const blob = new Blob([text], { type: 'application/json' })
+  if (!blob.size) throw new Error('File backup kosong.')
+  const url = URL.createObjectURL(blob)
+  const date = new Date().toISOString().slice(0, 10)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `titikpaket-backup-${date}.json`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000)
+  markBackupExported()
+  return data
 }

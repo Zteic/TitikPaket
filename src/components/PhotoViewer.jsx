@@ -3,15 +3,24 @@ import Icon from './Icon'
 
 // Viewer foto full-screen: geser (swipe/drag) atau panah tengah kiri/kanan
 // untuk pindah foto. Tidak loop: panah nonaktif di foto pertama/terakhir.
-// Indikator posisi berupa titik, bukan angka.
+// Penunjuk posisi berupa angka dan titik. Ketuk dua kali atau tombol
+// Perbesar untuk zoom, lalu geser untuk mengintip bagian foto.
 export default function PhotoViewer({ photos, index, onIndexChange, onClose }) {
   const [dragX, setDragX] = useState(0)
+  const [zoomed, setZoomed] = useState(false)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
   const startRef = useRef(null)
+
 
   const go = useCallback(
     (next) => {
       const clamped = Math.max(0, Math.min(photos.length - 1, next))
-      if (clamped !== index) onIndexChange(clamped)
+      if (clamped !== index) {
+        setZoomed(false)
+        setPan({ x: 0, y: 0 })
+        setDragX(0)
+        onIndexChange(clamped)
+      }
     },
     [index, onIndexChange, photos.length],
   )
@@ -34,12 +43,24 @@ export default function PhotoViewer({ photos, index, onIndexChange, onClose }) {
   if (!photos.length) return null
 
   const handlePointerDown = (event) => {
-    startRef.current = { x: event.clientX, y: event.clientY }
+    startRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      panX: pan.x,
+      panY: pan.y,
+    }
     event.currentTarget.setPointerCapture?.(event.pointerId)
   }
 
   const handlePointerMove = (event) => {
     if (!startRef.current) return
+    if (zoomed) {
+      setPan({
+        x: startRef.current.panX + event.clientX - startRef.current.x,
+        y: startRef.current.panY + event.clientY - startRef.current.y,
+      })
+      return
+    }
     setDragX(event.clientX - startRef.current.x)
   }
 
@@ -48,8 +69,15 @@ export default function PhotoViewer({ photos, index, onIndexChange, onClose }) {
     const dx = event.clientX - startRef.current.x
     startRef.current = null
     setDragX(0)
+    if (zoomed) return
     if (dx <= -48) go(index + 1)
     else if (dx >= 48) go(index - 1)
+  }
+
+  const toggleZoom = () => {
+    setZoomed((value) => !value)
+    setPan({ x: 0, y: 0 })
+    setDragX(0)
   }
 
   return (
@@ -74,6 +102,7 @@ export default function PhotoViewer({ photos, index, onIndexChange, onClose }) {
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onDoubleClick={toggleZoom}
       >
         <div
           className="photo-viewer-track"
@@ -88,10 +117,32 @@ export default function PhotoViewer({ photos, index, onIndexChange, onClose }) {
                 src={photo.url}
                 alt={`Foto penerima ${photoIndex + 1}`}
                 draggable="false"
+                style={
+                  photoIndex === index && zoomed
+                    ? {
+                        transform: `translate(${pan.x}px, ${pan.y}px) scale(2)`,
+                        cursor: 'grab',
+                      }
+                    : undefined
+                }
               />
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="photo-viewer-meta">
+        <span role="status">
+          Foto {index + 1} dari {photos.length}
+        </span>
+        <button
+          type="button"
+          className="photo-viewer-zoom"
+          onClick={toggleZoom}
+          aria-pressed={zoomed}
+        >
+          {zoomed ? 'Perkecil' : 'Perbesar'}
+        </button>
       </div>
 
       {photos.length > 1 ? (

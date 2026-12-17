@@ -75,7 +75,7 @@ export default function DetailSheet({
             <h3>{pkg.name}</h3>
             <p className="detail-sub">
               {contactPhone || 'Tanpa nomor telepon'}
-              {distance !== null ? ` • ${formatDistance(distance)} dari lokasi Anda` : ''}
+              {distance !== null ? ` • ${formatDistance(distance)} garis lurus dari lokasi Anda` : ''}
             </p>
           </div>
           <StatusBadge status={pkg.status} short />

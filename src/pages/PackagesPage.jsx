@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import PackageCard from '../components/PackageCard'
 import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
@@ -27,15 +27,17 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
   const [dateFilter, setDateFilter] = useState(presetDate ? 'custom' : 'today')
   const [customDate, setCustomDate] = useState(presetDate || todayKey())
   const [query, setQuery] = useState('')
-  const appliedPresetRef = useRef(datePreset?.ts || null)
-  // Preset tanggal dari Dashboard diterapkan tanpa mereset pencarian
-  // dan filter status yang sedang dipakai di tab ini.
-  useEffect(() => {
-    if (!datePreset?.date || appliedPresetRef.current === datePreset.ts) return
-    appliedPresetRef.current = datePreset.ts
+  const [appliedPresetTs, setAppliedPresetTs] = useState(datePreset?.ts || null)
+  // Preset dari Dashboard: tanggal dan, bila ada, filter status yang
+  // sesuai dengan statistik atau COD yang diketuk. Pencarian yang
+  // sedang dipakai tidak direset. Penyesuaian state saat render pola
+  // resmi React untuk prop yang berubah.
+  if (datePreset?.date && appliedPresetTs !== datePreset.ts) {
+    setAppliedPresetTs(datePreset.ts)
     setCustomDate(datePreset.date)
     setDateFilter(datePreset.date === todayKey() ? 'today' : 'custom')
-  }, [datePreset])
+    if (datePreset.status) setStatusFilter(datePreset.status)
+  }
 
   const aggregates = useMemo(
     () => aggregateRatingsByRecipient(recipients, packages),
@@ -239,7 +241,7 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
         ) : null}
       </p>
 
-      <div className="chips" role="tablist" aria-label="Filter tanggal kirim">
+      <div className="chips" role="tablist" aria-label="Filter tanggal antar">
         <button
           type="button"
           className={`chip ${dateFilter === 'all' ? 'is-active' : ''}`}
@@ -328,12 +330,37 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
                 <strong>{formatRupiah(dailySummary.cod.collected)}</strong>
               </span>
               <span className="daily-cod-item">
-                Belum ditagih
+                Belum terkumpul
                 <strong>{formatRupiah(dailySummary.cod.outstanding)}</strong>
+              </span>
+              {dailySummary.cod.excluded > 0 ? (
+                <span className="daily-cod-item">
+                  Gagal atau retur, tidak ditagih
+                  <strong>{formatRupiah(dailySummary.cod.excluded)}</strong>
+                </span>
+              ) : null}
+              <span className="daily-cod-item">
+                Total COD tercatat
+                <strong>{formatRupiah(dailySummary.cod.totalAll)}</strong>
               </span>
             </div>
           ) : null}
         </section>
+      ) : null}
+
+      {statusFilter === 'active' || statusFilter === 'problem' ? (
+        <p className="scope-note" role="status">
+          {statusFilter === 'active'
+            ? 'Menampilkan paket aktif dari Dashboard: Belum diantar dan Sedang diantar.'
+            : 'Menampilkan paket bermasalah dari Dashboard: Gagal antar dan Retur ke penjual.'}
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => setStatusFilter('all')}
+          >
+            Semua status
+          </button>
+        </p>
       ) : null}
 
       <div className="chips" role="tablist" aria-label="Filter status paket">
@@ -370,7 +397,7 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
               ? 'Coba hapus kata kunci atau pilih status lain.'
               : packages.length === 0
                 ? 'Tekan Tambah paket manual untuk isi tanpa foto, atau Foto resi untuk membaca label paket.'
-                : 'Paket dari penerima yang dipilih akan muncul di sini sesuai tanggal kirim.'}
+                : 'Paket dari penerima yang dipilih akan muncul di sini sesuai tanggal antar.'}
           </p>
 {hasExtraFilter ? (
             <button

@@ -9,7 +9,6 @@ import { DiscardConfirm, ConfirmDialog } from './ConfirmDialog'
 import { recipientKey } from '../lib/recipient'
 import { isDirty, recipientChanges } from '../lib/uxSafety'
 import { gpsErrorMessage } from '../lib/uxRilis2'
-import { formatCoordinate } from '../lib/utils'
 
 export default function RecipientForm({
   open,
@@ -193,7 +192,7 @@ export default function RecipientForm({
             <Icon name="pin" size={16} />
             <span>
               {hasLocation
-                ? `${formatCoordinate(lat)}, ${formatCoordinate(lng)}`
+                ? 'Pin sudah ditentukan di peta'
                 : 'Belum diatur'}
             </span>
           </div>

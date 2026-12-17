@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import MapView from '../components/MapView'
 import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
@@ -8,7 +8,7 @@ import { isActiveDelivery, orderDeliveries } from '../lib/geo'
 import { filterPinsByMode, isTodayDelivery } from '../lib/pinFilter'
 import { visiblePinsWithTarget } from '../lib/uxSafety'
 import { todayKey } from '../lib/schedule'
-import { formatCoordinate } from '../lib/utils'
+import { PIN_MODE_LABELS } from '../lib/uxRilis3'
 
 export default function MapPage({
   focus,
@@ -16,6 +16,7 @@ export default function MapPage({
   movingId,
   selectedId,
   pickingRecipient,
+  pickingStartPoint,
   draftPoint,
   crosshair,
   onMapClick,
@@ -41,6 +42,17 @@ export default function MapPage({
   // ke default hari ini karena komponen ini dibuat ulang.
   const [dismissedTargetTs, setDismissedTargetTs] = useState(null)
   const [gpsError, setGpsError] = useState('')
+  // Label sesaat mode pin: muncul saat mode diketuk atau diganti,
+  // lalu hilang sendiri. Kontrol tetap ikon saja tanpa angka dan
+  // tanpa label permanen.
+  const [pinModeLabel, setPinModeLabel] = useState('')
+  const pinLabelTimer = useRef(null)
+  useEffect(
+    () => () => {
+      if (pinLabelTimer.current) clearTimeout(pinLabelTimer.current)
+    },
+    [],
+  )
   const forcedTarget =
     focusTarget?.pinId && focusTarget.ts !== dismissedTargetTs
       ? focusTarget
@@ -185,6 +197,9 @@ export default function MapPage({
   const choosePinFilter = (mode) => {
     setDismissedTargetTs(focusTarget?.ts ?? null)
     setPinFilter(mode)
+    setPinModeLabel(PIN_MODE_LABELS[mode] || '')
+    if (pinLabelTimer.current) clearTimeout(pinLabelTimer.current)
+    pinLabelTimer.current = setTimeout(() => setPinModeLabel(''), 2200)
   }
 
   const orderNumbers = useMemo(
@@ -250,6 +265,7 @@ export default function MapPage({
 
       {!movingId &&
       !pickingRecipient &&
+      !pickingStartPoint &&
       !draftPoint &&
       !crosshair ? (
         <div className="map-filter" role="group" aria-label="Mode tampil pin peta">
@@ -283,6 +299,29 @@ export default function MapPage({
           >
             <Icon name="eyeOff" size={18} />
           </button>
+        </div>
+      ) : null}
+
+{pinModeLabel ? (
+        <div className="map-mode-label" role="status">
+          {pinModeLabel}
+        </div>
+      ) : null}
+
+      {pinFilter === 'none' &&
+      !movingId &&
+      !pickingRecipient &&
+      !pickingStartPoint &&
+      !draftPoint ? (
+        <div className="map-hint map-hint--hidden-pins" role="status">
+          <Icon name="eyeOff" size={18} />
+          <div>
+            <strong>Pin penerima sedang disembunyikan</strong>
+            <span>
+              Data tidak hilang. Ketuk ikon kalender untuk pin antar hari
+              ini, atau ikon pin untuk semua pin penerima.
+            </span>
+          </div>
         </div>
       ) : null}
 
@@ -329,10 +368,21 @@ export default function MapPage({
         </div>
       ) : null}
 
+      {!movingId && pickingStartPoint && !draftPoint ? (
+        <div className="map-banner">
+          <Icon name="target" size={17} />
+          <span>
+            Tap peta untuk titik awal {pickingStartPoint.label}, atau
+            gunakan tombol tambah di tengah peta.
+          </span>
+        </div>
+      ) : null}
+
       {visiblePins.length === 0 &&
       pinFilter !== 'none' &&
       !movingId &&
       !pickingRecipient &&
+      !pickingStartPoint &&
       !draftPoint ? (
         <div className="map-hint">
           <Icon name="pin" size={18} />
@@ -362,10 +412,15 @@ export default function MapPage({
         <div className="placement-bar">
           <div className="placement-info">
             <span className="placement-label">
-              {crosshair ? 'Geser peta, pin di tengah' : 'Geser pin untuk koreksi'}
-            </span>
-            <span className="placement-coords mono">
-              {formatCoordinate(draftPoint.lat)}, {formatCoordinate(draftPoint.lng)}
+              {pickingStartPoint
+                ? `Titik awal ${pickingStartPoint.label}: geser pin untuk koreksi`
+                : pickingRecipient
+                  ? 'Lokasi penerima: geser pin untuk koreksi'
+                  : movingId
+                    ? 'Pindah pin: geser pin untuk koreksi'
+                    : crosshair
+                      ? 'Geser peta, pin penerima baru di tengah'
+                      : 'Pin penerima baru: geser pin untuk koreksi'}
             </span>
           </div>
           <div className="placement-actions">

@@ -9,6 +9,7 @@ import { distanceMeters } from '../lib/geo'
 import { searchRecipients } from '../lib/search'
 import { todayKey } from '../lib/schedule'
 import { hiddenSelectedRecipients } from '../lib/uxRilis2'
+import { positionAgeLabel } from '../lib/uxRilis3'
 
 export default function RecipientsPage({
   onOpenDetail,
@@ -233,6 +234,15 @@ export default function RecipientsPage({
           </button>
         </div>
       </div>
+
+      {sortMode === 'distance' && myPos ? (
+        <p className="scope-note" role="status">
+          Urutan terdekat memakai {positionAgeLabel(myPos)}
+          <button type="button" className="link-btn" onClick={handleToggleSort}>
+            Kembali ke urutan A sampai Z
+          </button>
+        </p>
+      ) : null}
 
       <div className="search-box">
         <Icon name="search" size={19} />

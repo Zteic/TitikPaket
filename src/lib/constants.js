@@ -1,5 +1,5 @@
-export const APP_NAME = 'KurirPin'
-export const APP_VERSION = '0.14.0'
+export const APP_NAME = 'TitikPaket'
+export const APP_VERSION = '0.15.0'
 export const STORAGE_KEY = 'kurirpin.packages.v1'
 export const RECIPIENTS_KEY = 'kurirpin.recipients.v1'
 export const RECIPIENTS_MIGRATION_KEY = 'kurirpin.recipients.migrated.v1'
@@ -31,7 +31,7 @@ export const STATUS = {
   pending: {
     key: 'pending',
     label: 'Belum diantar',
-    short: 'Belum',
+    short: 'Belum diantar',
     color: '#f59e0b',
     tint: '#fef3c7',
     ink: '#92400e',

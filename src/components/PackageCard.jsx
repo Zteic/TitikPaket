@@ -5,6 +5,7 @@ import { ratingMeta } from '../lib/constants'
 import { distanceMeters, formatDistance, isActiveDelivery } from '../lib/geo'
 import { formatScheduleDate, isTodayKey } from '../lib/schedule'
 import { formatRupiah } from '../lib/utils'
+import { isExampleRecipient } from '../lib/uxRilis3'
 
 // Card paket memakai struktur dan ukuran yang sama dengan card penerima
 // (rcp-top, rcp-info, rcp-title). Tombol naik/turun urutan berada di sisi
@@ -53,6 +54,9 @@ export default function PackageCard({
             <h3>{pkg.name}</h3>
             <RatingBadge rating={aggregate?.rating} />
             <StatusBadge status={pkg.status} short />
+            {pkg.isExample || isExampleRecipient(pkg) ? (
+              <span className="badge badge--example">Contoh</span>
+            ) : null}
           </div>
           <span className="pkg-phone">{pkg.phone || 'Tanpa nomor telepon'}</span>
           {pkg.address ? <p className="pkg-addr">{pkg.address}</p> : null}
@@ -74,7 +78,7 @@ export default function PackageCard({
             {distance !== null ? (
               <span>
                 <Icon name="target" size={13} />
-                {formatDistance(distance)}
+                {formatDistance(distance)} garis lurus
               </span>
             ) : null}
             {pkg.note ? (

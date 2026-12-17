@@ -3,6 +3,7 @@ import StatusBadge from './StatusBadge'
 import { RatingBadge } from './RatingControl'
 import { ratingMeta } from '../lib/constants'
 import { formatScheduleDate } from '../lib/schedule'
+import { isExampleRecipient } from '../lib/uxRilis3'
 
 export default function RecipientCard({
   recipient,
@@ -52,6 +53,9 @@ export default function RecipientCard({
             <h3>{recipient.name}</h3>
             <RatingBadge rating={aggregate?.rating} />
             {todayOrder ? <StatusBadge status={todayOrder.status} short /> : null}
+            {isExampleRecipient(recipient) ? (
+              <span className="badge badge--example">Contoh</span>
+            ) : null}
           </div>
           <span className="pkg-phone">{recipient.phone || 'Tanpa nomor telepon'}</span>
           {recipient.address ? <p className="pkg-addr">{recipient.address}</p> : null}

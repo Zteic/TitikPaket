@@ -88,6 +88,17 @@ export default function PackagesProvider({ children }) {
     applyDisplaySettings(settings)
   }, [settings, reportSave])
 
+  // Tema Ikuti perangkat mengikuti perubahan tema sistem saat aplikasi
+  // sedang dibuka, tanpa perlu memuat ulang.
+  useEffect(() => {
+    if (settings.theme !== 'system') return undefined
+    if (typeof window.matchMedia !== 'function') return undefined
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => applyDisplaySettings(settings)
+    query.addEventListener?.('change', onChange)
+    return () => query.removeEventListener?.('change', onChange)
+  }, [settings])
+
   const retryStorage = useCallback(() => {
     const current = dataRef.current
     const results = [
@@ -287,7 +298,10 @@ export default function PackagesProvider({ children }) {
   }, [])
 
   const setTheme = useCallback((theme) => {
-    setSettings((prev) => ({ ...prev, theme: theme === 'dark' ? 'dark' : 'light' }))
+    setSettings((prev) => ({
+      ...prev,
+      theme: ['system', 'light', 'dark'].includes(theme) ? theme : 'system',
+    }))
   }, [])
 
   const setBatterySaver = useCallback((enabled) => {
@@ -313,6 +327,7 @@ export default function PackagesProvider({ children }) {
             lat: position.coords.latitude,
             lng: position.coords.longitude,
             accuracy: position.coords.accuracy,
+            at: position.timestamp || Date.now(),
           }
           if (mounted.current) {
             setMyPos(point)

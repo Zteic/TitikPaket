@@ -8,7 +8,7 @@ import QuantityInput from './QuantityInput'
 import { DiscardConfirm, ConfirmDialog } from './ConfirmDialog'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
-import { formatCoordinate, formatRupiah } from '../lib/utils'
+import { formatRupiah } from '../lib/utils'
 import { formatScheduleDate, todayKey } from '../lib/schedule'
 import { recipientKey } from '../lib/recipient'
 import { isDirty, recipientChanges } from '../lib/uxSafety'
@@ -209,7 +209,7 @@ export default function PackageForm({
           <Icon name="pin" size={16} />
           <span>
             {hasPin
-              ? `Pin sudah ditentukan (${formatCoordinate(lat)}, ${formatCoordinate(lng)})`
+              ? 'Pin sudah ditentukan di peta'
               : 'Pin wajib ditentukan sebelum simpan'}
           </span>
           {onMovePin ? (
@@ -261,7 +261,7 @@ export default function PackageForm({
           <>
             <p className="field-hint">
               Isi manual tanpa foto. Paket langsung masuk daftar pengantaran
-              pada tanggal kirim yang dipilih.
+              pada tanggal antar yang dipilih.
             </p>
             <label className="field">
               <span>Penerima</span>

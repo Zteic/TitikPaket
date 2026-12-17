@@ -1,6 +1,6 @@
-import { STATUS } from './constants'
-import { isActiveDelivery } from './geo'
-import { dateKey, todayKey } from './schedule'
+import { STATUS } from './constants.js'
+import { isActiveDelivery } from './geo.js'
+import { dateKey, todayKey } from './schedule.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -63,9 +63,11 @@ export function buildUpcomingSchedule(packages, today = todayKey()) {
     if (pkg.deliveryDate <= today || !isActiveDelivery(pkg)) return
     const group = groups.get(pkg.deliveryDate) || {
       date: pkg.deliveryDate,
+      stops: 0,
       orders: 0,
       quantity: 0,
     }
+    group.stops += 1
     group.orders += 1
     group.quantity += pkg.quantity || 0
     groups.set(pkg.deliveryDate, group)
@@ -83,9 +85,13 @@ function csvCell(value) {
   return text
 }
 
+// COD harus menjumlah: terkumpul (terkirim) + belum terkumpul (aktif)
+// + COD gagal/retur yang tidak ditagih = total COD tercatat.
 export function summarizeCod(packages) {
   let collected = 0
   let outstanding = 0
+  let failedCod = 0
+  let returnedCod = 0
   let codStops = 0
   packages.forEach((pkg) => {
     const amount = Math.max(0, Math.floor(Number(pkg.codAmount) || 0))
@@ -93,13 +99,25 @@ export function summarizeCod(packages) {
     codStops += 1
     if (pkg.status === 'delivered') collected += amount
     else if (isActiveDelivery(pkg)) outstanding += amount
+    else if (pkg.status === 'failed') failedCod += amount
+    else if (pkg.status === 'returned') returnedCod += amount
   })
-  return { collected, outstanding, codStops, total: collected + outstanding }
+  const excluded = failedCod + returnedCod
+  return {
+    collected,
+    outstanding,
+    failedCod,
+    returnedCod,
+    excluded,
+    codStops,
+    total: collected + outstanding,
+    totalAll: collected + outstanding + excluded,
+  }
 }
 
 export function buildDeliveriesCsv(packages) {
   const header = [
-    'Tanggal Kirim',
+    'Tanggal Antar',
     'Nama',
     'Telepon',
     'Alamat',
