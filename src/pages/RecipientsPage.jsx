@@ -4,6 +4,7 @@ import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { RECIPIENT_RATING_ORDER, RECIPIENT_RATINGS } from '../lib/constants'
+import { aggregateRatingsByRecipient } from '../lib/rating'
 import { distanceMeters } from '../lib/geo'
 import { searchRecipients } from '../lib/search'
 import { todayKey } from '../lib/schedule'
@@ -52,6 +53,11 @@ export default function RecipientsPage({
     return map
   }, [packages])
 
+  const aggregates = useMemo(
+    () => aggregateRatingsByRecipient(recipients, packages),
+    [recipients, packages],
+  )
+
   const ratingCounts = useMemo(() => {
     const active = recipients.filter((recipient) => !recipient.archivedAt)
     const counts = {
@@ -63,11 +69,12 @@ export default function RecipientsPage({
       counts[key] = 0
     })
     active.forEach((recipient) => {
-      if (RECIPIENT_RATINGS[recipient.rating]) counts[recipient.rating] += 1
+      const key = aggregates.get(recipient.id)?.key || 'belum'
+      if (RECIPIENT_RATINGS[key]) counts[key] += 1
       else counts.belum += 1
     })
     return counts
-  }, [recipients])
+  }, [recipients, aggregates])
 
   const visible = useMemo(() => {
     const searched = searchRecipients(recipients, query)
@@ -79,8 +86,8 @@ export default function RecipientsPage({
               !recipient.archivedAt &&
               (ratingFilter === 'all' ||
                 (ratingFilter === 'belum'
-                  ? !RECIPIENT_RATINGS[recipient.rating]
-                  : recipient.rating === ratingFilter)),
+                  ? aggregates.get(recipient.id)?.key === 'belum'
+                  : aggregates.get(recipient.id)?.key === ratingFilter)),
           )
     if (sortMode === 'distance' && myPos) {
       return [...list].sort(
@@ -90,7 +97,7 @@ export default function RecipientsPage({
       )
     }
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'id'))
-  }, [recipients, query, ratingFilter, sortMode, myPos])
+  }, [recipients, query, ratingFilter, sortMode, myPos, aggregates])
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
   const selectedRecipients = useMemo(
@@ -312,6 +319,7 @@ export default function RecipientsPage({
               <RecipientCard
                 key={recipient.id}
                 recipient={recipient}
+                aggregate={aggregates.get(recipient.id)}
                 stats={stats}
                 todayOrder={stats.todayOrder}
                 selected={selectedSet.has(recipient.id)}

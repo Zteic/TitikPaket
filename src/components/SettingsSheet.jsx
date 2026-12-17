@@ -118,6 +118,9 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
         deliveryDate: item.deliveryDate,
         quantity: item.quantity,
         codAmount: item.codAmount || 0,
+        courierRating: item.courierRating || null,
+        courierRatingTags: item.courierRatingTags || [],
+        courierRatedAt: item.courierRatedAt || null,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
       })

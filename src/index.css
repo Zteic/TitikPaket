@@ -4031,3 +4031,63 @@ html[data-theme='dark'] .form-warning--red {
   flex: 0 0 auto;
   margin-top: 1px;
 }
+
+/* ---------- Agregat penilaian, riwayat, sheet antar ---------- */
+
+.rating-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.rating-summary-text {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.pkg-rating {
+  display: inline-flex;
+  margin-top: 4px;
+}
+
+.history-back {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 0.8125rem;
+}
+
+.history-item--rich {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.history-item--rich .history-date {
+  grid-column: 1 / -1;
+}
+
+.history-main--rich {
+  overflow: visible;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.history-rating {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.delivery-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.delivery-orders .field-label {
+  margin-bottom: 2px;
+}

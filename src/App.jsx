@@ -12,6 +12,7 @@ import { usePackages } from './context/packagesContext'
 import { useToast } from './context/toastContext'
 import { STATUS } from './lib/constants'
 import { recipientKey } from './lib/recipient'
+import { aggregateRating } from './lib/rating'
 import { removeProof, removeRecipientPhoto, saveRecipientPhoto } from './lib/proofs'
 import { todayKey } from './lib/schedule'
 import {
@@ -54,6 +55,7 @@ export default function App() {
     () => !packages.length && !recipients.length && !guideSeen(),
   )
   const [recipientDetailId, setRecipientDetailId] = useState(null)
+  const [recipientDetailMode, setRecipientDetailMode] = useState('detail')
   const [recipientForm, setRecipientForm] = useState(null)
   const [pickingRecipient, setPickingRecipient] = useState(false)
   const [draftPoint, setDraftPoint] = useState(null)
@@ -119,6 +121,17 @@ export default function App() {
         ? packages.filter((pkg) => pkg.recipientId === recipientDetailId)
         : [],
     [packages, recipientDetailId],
+  )
+
+  const detailRecipientAggregate = useMemo(
+    () =>
+      detailRecipient
+        ? aggregateRating(
+            detailRecipient,
+            packages.filter((pkg) => pkg.recipientId === detailRecipient.id),
+          )
+        : null,
+    [detailRecipient, packages],
   )
 
   const navigationPkg = useMemo(
@@ -384,8 +397,11 @@ export default function App() {
     setTab(next)
   }
 
-  const openRecipientDetail = (id) => {
+  // Dari navbar Peta: mode antar (delivery). Dari Penerima/detail paket:
+  // mode detail lengkap.
+  const openRecipientDetail = (id, mode = 'detail') => {
     closeSheets()
+    setRecipientDetailMode(mode)
     setRecipientDetailId(id)
   }
 
@@ -410,6 +426,7 @@ export default function App() {
     const id = recipientForm.id
     applyRecipientPhotoChange(id, photoChange)
     setRecipientForm(null)
+    setRecipientDetailMode('detail')
     setRecipientDetailId(id)
     notify('Data penerima diperbarui.')
   }
@@ -496,6 +513,7 @@ export default function App() {
     setPackageDatePreset(null)
     setRouteFocus(null)
     setTab('recipients')
+    setRecipientDetailMode('detail')
     setRecipientDetailId(id)
   }
 
@@ -604,7 +622,7 @@ export default function App() {
         onUpdate={updatePackage}
         onOpenRecipient={handleOpenRecipientFromPackage}
         onOpenRoute={handleOpenRoutePackage}
-        onRateRecipient={updateRecipient}
+        recipientAggregate={detailRecipientAggregate}
         myPos={myPos}
       />
 
@@ -612,6 +630,7 @@ export default function App() {
         key={recipientDetailId || 'recipient-detail'}
         recipient={recipientDetail}
         orders={recipientOrders}
+        mode={recipientDetailMode}
         open={Boolean(recipientDetail)}
         onClose={() => setRecipientDetailId(null)}
         onEdit={openEditRecipient}
@@ -620,7 +639,6 @@ export default function App() {
         onCancelDelivery={handleCancelDelivery}
         onShowOnMap={handleShowRecipientOnMap}
         onOpenOrder={handleOpenOrderFromRecipient}
-        onRate={updateRecipient}
         onUpdate={updateRecipient}
         myPos={myPos}
       />

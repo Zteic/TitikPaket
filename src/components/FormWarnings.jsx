@@ -1,4 +1,5 @@
 import Icon from './Icon'
+import { usePackages } from '../context/packagesContext'
 import {
   duplicatePhoneWarning,
   findDuplicateByPhone,
@@ -14,11 +15,12 @@ export default function FormWarnings({
   linkedRecipient = null,
   onUseExisting = null,
 }) {
+  const { packages } = usePackages()
   const duplicate = findDuplicateByPhone(recipients, phone, excludeId)
-  const redLinked = problematicWarning(linkedRecipient)
+  const redLinked = problematicWarning(linkedRecipient, packages)
   const redDuplicate =
     duplicate && duplicate.id !== linkedRecipient?.id
-      ? problematicWarning(duplicate)
+      ? problematicWarning(duplicate, packages)
       : ''
 
   if (!duplicate && !redLinked) return null

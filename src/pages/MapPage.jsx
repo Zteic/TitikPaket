@@ -174,7 +174,7 @@ export default function MapPage({
     const pin = pins.find((item) => item.id === id)
     if (!pin) return
     if (pin.kind === 'recipient') {
-      onOpenRecipientDetail?.(pin.id)
+      onOpenRecipientDetail?.(pin.id, 'delivery')
       return
     }
     onOpenDetail(pin.id)

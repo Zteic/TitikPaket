@@ -1,4 +1,4 @@
-import { RATING_TAGS } from './constants'
+import { aggregateRating } from './rating'
 import { dateKey } from './schedule'
 import { createId, normalizePhone } from './utils'
 
@@ -59,22 +59,18 @@ export function migrateLegacyPackages(packages) {
   return { packages: linked, recipients }
 }
 
-const RATING_TAG_LABELS = new Map(RATING_TAGS.map((tag) => [tag.key, tag.label]))
+export { ratingTagLabels } from './rating'
 
-export function ratingTagLabels(tags) {
-  return (Array.isArray(tags) ? tags : [])
-    .map((tag) => RATING_TAG_LABELS.get(tag))
-    .filter(Boolean)
-}
-
-// Peringatan non-blocking saat input paket untuk penerima merah.
-export function problematicWarning(recipient) {
-  if (!recipient || recipient.rating !== 'bermasalah') return ''
-  const labels = ratingTagLabels(recipient.ratingTags)
-  const reason = labels.length
-    ? `: ${labels.join(', ').toLowerCase()}`
+// Peringatan non-blocking saat input paket untuk penerima yang agregat
+// penilaiannya bermasalah (>=2 dari 5 penilaian pesanan terakhir).
+export function problematicWarning(recipient, packages = []) {
+  if (!recipient) return ''
+  const aggregate = aggregateRating(recipient, packages)
+  if (aggregate.key !== 'bermasalah') return ''
+  const reason = aggregate.topTags.length
+    ? `: ${aggregate.topTags.join(', ').toLowerCase()}`
     : ''
-  return `Penerima ini bermasalah${reason}. Hubungi dulu sebelum berangkat?`
+  return `Penerima ini bermasalah (${aggregate.counts.bermasalah} dari ${aggregate.total} penilaian terakhir)${reason}. Hubungi dulu sebelum berangkat?`
 }
 
 // Cari penerima lain dengan nomor sama (08/62/+62 dianggap sama).
