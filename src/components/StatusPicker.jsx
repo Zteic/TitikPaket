@@ -1,4 +1,4 @@
-import { STATUS_ORDER } from '../lib/constants'
+import { STATUS, STATUS_ORDER } from '../lib/constants'
 import Icon from './Icon'
 
 export default function StatusPicker({ value, onChange }) {
@@ -6,6 +6,7 @@ export default function StatusPicker({ value, onChange }) {
     <div className="status-picker" role="group" aria-label="Ubah status paket">
       {STATUS_ORDER.map((key) => {
         const active = value === key
+        const meta = STATUS[key]
         return (
           <button
             key={key}

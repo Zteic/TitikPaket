@@ -38,7 +38,9 @@ export default function GuideSheet({ open, onClose }) {
                 <strong>Masukkan paket hari ini</strong>
                 <p>
                   Buka tab Penerima, gunakan mode Pilih untuk beberapa penerima,
-                  lalu tekan Antar paket.
+                  lalu tekan Antar paket. Nominal COD bisa diisi lewat Ubah
+                  paket; total terkumpul dan belum ditagih muncul di daftar
+                  paket.
                 </p>
               </div>
             </li>

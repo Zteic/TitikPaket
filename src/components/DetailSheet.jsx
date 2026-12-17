@@ -6,7 +6,7 @@ import StatusPicker from './StatusPicker'
 import { FAILURE_REASONS } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import { formatScheduleDate } from '../lib/schedule'
-import { telLink, waLink, formatDate } from '../lib/utils'
+import { telLink, waLink, formatDate, formatRupiah } from '../lib/utils'
 
 export default function DetailSheet({
   pkg,
@@ -61,6 +61,20 @@ export default function DetailSheet({
           <Icon name="package" size={17} />
           <p>{pkg.quantity} paket</p>
         </div>
+
+        {pkg.codAmount > 0 ? (
+          <div className="detail-row detail-row--cod">
+            <Icon name="wallet" size={17} />
+            <p>
+              COD <strong>{formatRupiah(pkg.codAmount)}</strong>
+              {pkg.status === 'delivered'
+                ? ' — sudah terkumpul'
+                : active
+                  ? ' — tagih saat paket diterima'
+                  : ' — tidak terkumpul'}
+            </p>
+          </div>
+        ) : null}
 
         {pkg.note ? (
           <div className="detail-row">

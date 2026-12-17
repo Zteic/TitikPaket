@@ -112,6 +112,7 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
         recipientId: recipient.id,
         deliveryDate: item.deliveryDate,
         quantity: item.quantity,
+        codAmount: item.codAmount || 0,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
       })

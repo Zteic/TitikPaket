@@ -74,11 +74,27 @@ export function buildUpcomingSchedule(packages, today = todayKey()) {
 }
 
 function csvCell(value) {
-  const text = String(value ?? '')
+  let text = String(value ?? '')
+  // Neutralize spreadsheet formula injection from user-typed fields.
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
   if (/[",\r\n]/.test(text)) {
     return `"${text.replaceAll('"', '""')}"`
   }
   return text
+}
+
+export function summarizeCod(packages) {
+  let collected = 0
+  let outstanding = 0
+  let codStops = 0
+  packages.forEach((pkg) => {
+    const amount = Math.max(0, Math.floor(Number(pkg.codAmount) || 0))
+    if (!amount) return
+    codStops += 1
+    if (pkg.status === 'delivered') collected += amount
+    else if (isActiveDelivery(pkg)) outstanding += amount
+  })
+  return { collected, outstanding, codStops, total: collected + outstanding }
 }
 
 export function buildDeliveriesCsv(packages) {
@@ -89,6 +105,7 @@ export function buildDeliveriesCsv(packages) {
     'Alamat',
     'Catatan',
     'Jumlah Paket',
+    'Nominal COD',
     'Status',
     'Alasan Gagal',
     'Diperbarui',
@@ -106,6 +123,7 @@ export function buildDeliveriesCsv(packages) {
       pkg.address,
       pkg.note,
       pkg.quantity,
+      Math.max(0, Math.floor(Number(pkg.codAmount) || 0)),
       STATUS[pkg.status]?.label || pkg.status,
       pkg.failureReason || '',
       new Date(pkg.updatedAt).toISOString(),

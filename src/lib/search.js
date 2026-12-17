@@ -1,4 +1,5 @@
 import { STATUS } from './constants'
+import { normalizePhone } from './utils'
 
 function matches(entity, q, phoneQuery) {
   if (!q) return true
@@ -8,7 +9,14 @@ function matches(entity, q, phoneQuery) {
     .toLowerCase()
   if (haystack.includes(q)) return true
   if (phoneQuery.length >= 3) {
-    return phone.replace(/\D/g, '').includes(phoneQuery)
+    // Compare in international form so searching 62812… still finds a
+    // number saved as 0812…, and vice versa.
+    const saved = normalizePhone(phone)
+    const searched = normalizePhone(phoneQuery)
+    return (
+      phone.replace(/\D/g, '').includes(phoneQuery) ||
+      (searched.length >= 3 && saved.includes(searched))
+    )
   }
   return false
 }
@@ -21,7 +29,14 @@ export function searchPackages(packages, query, status = 'all') {
     if (status !== 'all' && pkg.status !== status) return false
     if (!q) return true
     const statusLabel = STATUS[pkg.status]?.label || ''
-    return matches({ ...pkg, note: `${pkg.note || ''} ${statusLabel}` }, q, phoneQuery)
+    return matches(
+      {
+        ...pkg,
+        note: `${pkg.note || ''} ${statusLabel}${pkg.codAmount ? ` cod ${pkg.codAmount}` : ''}`,
+      },
+      q,
+      phoneQuery,
+    )
   })
 }
 

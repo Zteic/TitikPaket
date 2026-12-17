@@ -3638,3 +3638,132 @@ html[data-theme='dark'] .status-option--returned {
   --status-tint: rgba(139, 92, 246, 0.16);
   --status-ink: #c4b5fd;
 }
+
+/* ---------- COD + polish (v0.5) ---------- */
+
+.meta-cod {
+  font-weight: 750;
+  color: #b45309;
+}
+
+.daily-cod {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-top: 9px;
+  margin-top: 10px;
+  font-size: 0.75rem;
+  color: var(--text-2);
+  border-top: 1px dashed var(--border);
+}
+
+.daily-cod-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.daily-cod-item strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-row--cod {
+  padding: 9px 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+}
+
+.detail-row--cod > svg {
+  color: #b45309;
+}
+
+.nav-cod {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.875rem;
+  font-weight: 750;
+  color: #b45309;
+}
+
+/* Larger, consistent touch targets for one-handed courier use. */
+.icon-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.chip {
+  height: 38px;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.chip:hover:not(.is-active) {
+  background: var(--surface-2);
+  border-color: #cbd5e1;
+}
+
+.status-option {
+  height: 38px;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.btn--sm {
+  height: 38px;
+}
+
+.reorder-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.pkg-card:active {
+  border-color: var(--accent);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search-box input:focus-visible,
+.field input:focus-visible,
+.field textarea:focus-visible,
+.field select:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 380px) {
+  .daily-cod {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .page {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}
+
+html[data-theme='dark'] .meta-cod,
+html[data-theme='dark'] .nav-cod {
+  color: #fbbf24;
+}
+
+html[data-theme='dark'] .detail-row--cod {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html[data-theme='dark'] .detail-row--cod > svg {
+  color: #fbbf24;
+}
+
+html[data-theme='dark'] .chip:hover:not(.is-active) {
+  border-color: #3a4b65;
+}

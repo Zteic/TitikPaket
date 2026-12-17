@@ -14,6 +14,7 @@ import {
   orderDeliveries,
   routeProgress,
 } from '../lib/geo'
+import { formatRupiah } from '../lib/utils'
 import {
   buildOfflineRoute,
   fetchDrivingRoute,
@@ -391,6 +392,12 @@ export default function NavigationPage({ pkg, onClose, onNext }) {
           <span className="nav-destination-label">Menuju</span>
           <strong>{pkg.name}</strong>
           {pkg.address ? <p>{pkg.address}</p> : null}
+          {pkg.codAmount > 0 ? (
+            <p className="nav-cod">
+              <Icon name="wallet" size={15} />
+              Tagih COD {formatRupiah(pkg.codAmount)}
+            </p>
+          ) : null}
         </div>
 
         <div className="nav-stats">

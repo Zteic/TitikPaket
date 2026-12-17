@@ -2,6 +2,7 @@ import Icon from './Icon'
 import StatusBadge from './StatusBadge'
 import { distanceMeters, formatDistance, isActiveDelivery } from '../lib/geo'
 import { formatScheduleDate, isTodayKey } from '../lib/schedule'
+import { formatRupiah } from '../lib/utils'
 
 export default function PackageCard({
   pkg,
@@ -60,6 +61,12 @@ export default function PackageCard({
           <Icon name="package" size={13} />
           {pkg.quantity} paket
         </span>
+        {pkg.codAmount > 0 ? (
+          <span className="meta-cod">
+            <Icon name="wallet" size={13} />
+            COD {formatRupiah(pkg.codAmount)}
+          </span>
+        ) : null}
         {distance !== null ? (
           <span>
             <Icon name="target" size={13} />

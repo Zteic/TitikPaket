@@ -30,10 +30,43 @@ function normalizeDateKey(value, fallback) {
   return dateKey(date) === key ? key : fallback
 }
 
+function validCoordinates(lat, lng) {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  )
+}
+
+// COD used to live only as free text in the note ("COD Rp85.000"). When a
+// package has no structured amount yet, recover it from that note so old
+// data and backups gain the COD totals without re-typing.
+export function parseCodFromNote(note) {
+  const match = String(note || '').match(
+    /cod[^0-9]{0,12}(?:rp\.?\s*)?([0-9][0-9.]*)/i,
+  )
+  if (!match) return 0
+  const value = Number(match[1].replaceAll('.', ''))
+  return Number.isFinite(value) && value > 0 ? Math.min(value, 999999999) : 0
+}
+
+export function normalizeCodAmount(input) {
+  if (input?.codAmount === undefined || input?.codAmount === null) {
+    return parseCodFromNote(input?.note)
+  }
+  const value = Math.floor(Number(input.codAmount))
+  return Number.isFinite(value) && value > 0
+    ? Math.min(value, 999999999)
+    : 0
+}
+
 export function normalizePackage(input) {
   const lat = Number(input?.lat)
   const lng = Number(input?.lng)
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+  if (!validCoordinates(lat, lng)) return null
   const status = STATUS[input?.status] ? input.status : 'pending'
   const created = Number(input?.createdAt) || Date.now()
   const quantityRaw = Math.floor(Number(input?.quantity))
@@ -55,6 +88,7 @@ export function normalizePackage(input) {
     recipientId: input?.recipientId ? String(input.recipientId) : null,
     deliveryDate: normalizeDateKey(input?.deliveryDate, dateKey(new Date(created))),
     quantity,
+    codAmount: normalizeCodAmount(input),
     deliveryOrder,
     createdAt: created,
     updatedAt: Number(input?.updatedAt) || created,
@@ -64,7 +98,7 @@ export function normalizePackage(input) {
 export function normalizeRecipient(input) {
   const lat = Number(input?.lat)
   const lng = Number(input?.lng)
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+  if (!validCoordinates(lat, lng)) return null
   const created = Number(input?.createdAt) || Date.now()
   return {
     id: input?.id ? String(input.id) : createId(),
@@ -164,7 +198,7 @@ export function loadSettings() {
     const parsed = safeParse(localStorage.getItem(SETTINGS_KEY), {})
     const start = parsed?.startPoint || parsed?.start
     const startPoint =
-      start && Number.isFinite(Number(start.lat)) && Number.isFinite(Number(start.lng))
+      start && validCoordinates(Number(start.lat), Number(start.lng))
         ? {
             lat: Number(start.lat),
             lng: Number(start.lng),
