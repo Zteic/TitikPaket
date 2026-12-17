@@ -108,6 +108,17 @@ export function normalizeRatingTags(value) {
   return [...new Set(value.filter((tag) => RATING_TAG_KEYS.has(tag)))]
 }
 
+export const PRIVATE_NOTE_MAX = 1000
+
+export function normalizePrivateNote(value) {
+  return String(value || '').trim().slice(0, PRIVATE_NOTE_MAX)
+}
+
+export function normalizeArchivedAt(value) {
+  const ts = Number(value)
+  return Number.isFinite(ts) && ts > 0 ? ts : null
+}
+
 export function normalizeRecipient(input) {
   const lat = Number(input?.lat)
   const lng = Number(input?.lng)
@@ -128,6 +139,9 @@ export function normalizeRecipient(input) {
     ratingTags: normalizeRatingTags(input?.ratingTags),
     ratedAt:
       rating && Number.isFinite(ratedAtRaw) && ratedAtRaw > 0 ? ratedAtRaw : null,
+    // Catatan pribadi kurir + arsip; data lama tanpa field ini aman.
+    privateNote: normalizePrivateNote(input?.privateNote),
+    archivedAt: normalizeArchivedAt(input?.archivedAt),
     createdAt: created,
     updatedAt: Number(input?.updatedAt) || created,
   }

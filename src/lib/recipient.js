@@ -1,3 +1,4 @@
+import { RATING_TAGS } from './constants'
 import { dateKey } from './schedule'
 import { createId, normalizePhone } from './utils'
 
@@ -56,4 +57,40 @@ export function migrateLegacyPackages(packages) {
     }
   })
   return { packages: linked, recipients }
+}
+
+const RATING_TAG_LABELS = new Map(RATING_TAGS.map((tag) => [tag.key, tag.label]))
+
+export function ratingTagLabels(tags) {
+  return (Array.isArray(tags) ? tags : [])
+    .map((tag) => RATING_TAG_LABELS.get(tag))
+    .filter(Boolean)
+}
+
+// Peringatan non-blocking saat input paket untuk penerima merah.
+export function problematicWarning(recipient) {
+  if (!recipient || recipient.rating !== 'bermasalah') return ''
+  const labels = ratingTagLabels(recipient.ratingTags)
+  const reason = labels.length
+    ? `: ${labels.join(', ').toLowerCase()}`
+    : ''
+  return `Penerima ini bermasalah${reason}. Hubungi dulu sebelum berangkat?`
+}
+
+// Cari penerima lain dengan nomor sama (08/62/+62 dianggap sama).
+export function findDuplicateByPhone(recipients, phone, excludeId = null) {
+  const normalized = normalizePhone(phone)
+  if (normalized.length < 8) return null
+  return (
+    (recipients || []).find(
+      (item) =>
+        item.id !== excludeId && normalizePhone(item.phone) === normalized,
+    ) || null
+  )
+}
+
+export function duplicatePhoneWarning(recipient) {
+  if (!recipient) return ''
+  const archived = recipient.archivedAt ? ' (sedang diarsipkan)' : ''
+  return `Nomor ini sudah dipakai penerima "${recipient.name}"${archived}. Periksa agar tidak duplikat.`
 }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
 import RecipientPhotoField from './RecipientPhotoField'
+import FormWarnings from './FormWarnings'
 import StatusPicker from './StatusPicker'
 import QuantityInput from './QuantityInput'
 import { formatCoordinate, formatRupiah } from '../lib/utils'
@@ -12,6 +13,7 @@ export default function PackageForm({
   mode,
   initial,
   recipient,
+  recipients = [],
   onClose,
   onSubmit,
   onMovePin,
@@ -116,6 +118,22 @@ export default function PackageForm({
             autoComplete="name"
           />
         </label>
+
+        <FormWarnings
+          recipients={recipients}
+          phone={phone}
+          excludeId={recipient?.id || null}
+          linkedRecipient={recipient}
+          onUseExisting={
+            isEdit
+              ? null
+              : (existing) => {
+                  setName(existing.name || '')
+                  setAddress(existing.address || '')
+                  setNote(existing.note || '')
+                }
+          }
+        />
 
         <label className="field">
           <span>No. telepon</span>

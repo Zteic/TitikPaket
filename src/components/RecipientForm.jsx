@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
 import RecipientPhotoField from './RecipientPhotoField'
+import FormWarnings from './FormWarnings'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { formatCoordinate } from '../lib/utils'
@@ -10,6 +11,7 @@ export default function RecipientForm({
   open,
   initial,
   recipientId,
+  recipients = [],
   onClose,
   onSubmit,
   onPickOnMap,
@@ -73,6 +75,12 @@ export default function RecipientForm({
             autoComplete="name"
           />
         </label>
+
+        <FormWarnings
+          recipients={recipients}
+          phone={phone}
+          excludeId={recipientId || null}
+        />
 
         <label className="field">
           <span>No. telepon</span>

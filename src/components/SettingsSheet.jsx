@@ -93,6 +93,8 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
         rating: item.rating,
         ratingTags: item.ratingTags,
         ratedAt: item.ratedAt,
+        privateNote: item.privateNote || '',
+        archivedAt: item.archivedAt || null,
       })
       if (recipient) {
         createdRecipients.set(item.key, recipient)

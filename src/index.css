@@ -3950,3 +3950,84 @@ html[data-theme='dark'] .rating-tag.is-active {
   background: #e2e8f0;
   border-color: #e2e8f0;
 }
+
+/* ---------- Catatan pribadi, peringatan input, arsip ---------- */
+
+.form-warnings {
+  display: grid;
+  gap: 8px;
+}
+
+.form-warning {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 12px;
+}
+
+.form-warning > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.form-warning--red {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #ef4444;
+}
+
+html[data-theme='dark'] .form-warning {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+html[data-theme='dark'] .form-warning--red {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.private-note {
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.08));
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.private-note .field {
+  margin-bottom: 6px;
+}
+
+.private-note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.archived-banner {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-2);
+  background: var(--surface-2, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.archived-banner > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}

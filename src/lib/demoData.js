@@ -157,6 +157,21 @@ export const DEMO_RECIPIENTS = [
     rating: 'bermasalah',
     ratingTags: ['sering-tidak-di-rumah'],
     ratedDaysAgo: -1,
+    privateNote:
+      'Contoh catatan pribadi: sering minta diantar ulang sore. Telepon dulu sebelum berangkat.',
+  },
+  {
+    key: 'yusuf',
+    name: 'Yusuf Ramadhan',
+    phone: '0812-0000-0013',
+    address: 'Jl. Bintaro Utama No. 4, Pesanggrahan, Jakarta Selatan',
+    note: 'Sudah pindah, contoh penerima terarsip',
+    lat: -6.2767,
+    lng: 106.7659,
+    rating: 'oke',
+    ratingTags: [],
+    ratedDaysAgo: -30,
+    archivedDaysAgo: -14,
   },
 ]
 
@@ -201,6 +216,7 @@ const DEMO_ORDERS = [
   { recipient: 'intan', day: 0, status: 'failed', quantity: 1, note: 'Rumah kosong, titip tetangga', failureReason: 'Tidak ada orang' },
   { recipient: 'intan', day: 1, status: 'pending', quantity: 1, note: 'Kirim pagi setelah jam 09.00' },
   { recipient: 'intan', day: 3, status: 'pending', quantity: 1, note: 'Kirim setelah jam 15.00' },
+  { recipient: 'yusuf', day: -20, status: 'delivered', quantity: 1, note: 'Pesanan terakhir sebelum pindah' },
 ]
 
 function defaultUpdatedAt(base, day, status, index) {
@@ -248,12 +264,17 @@ export function buildDemoData(reference = new Date()) {
 
   return {
     recipients: DEMO_RECIPIENTS.map((item) => {
-      const { ratedDaysAgo, ...rest } = item
+      const { ratedDaysAgo, archivedDaysAgo, ...rest } = item
       return {
         ...rest,
+        privateNote: item.privateNote || '',
         ratedAt:
           item.rating && ratedDaysAgo !== null
             ? dateAt(base, ratedDaysAgo, 12)
+            : null,
+        archivedAt:
+          archivedDaysAgo !== undefined && archivedDaysAgo !== null
+            ? dateAt(base, archivedDaysAgo, 12)
             : null,
       }
     }),

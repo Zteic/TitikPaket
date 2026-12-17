@@ -126,7 +126,13 @@ export default function GuideSheet({ open, onClose }) {
             dari detail penerima dengan satu ketuk, tambahkan label alasan
             bila perlu, dan gunakan filter warna untuk menyaring daftar.
             Penilaian ini pribadi, tidak dihitung otomatis dari data order,
-            dan tidak ditampilkan ke penerima.
+            dan tidak ditampilkan ke penerima. Di detail penerima juga ada{' '}
+            <strong>catatan pribadi kurir</strong> yang tidak ikut ekspor, dan
+            tombol <strong>Arsipkan</strong> untuk penerima yang sudah pindah
+            atau lama tidak memesan — riwayatnya tetap tersimpan dan bisa
+            dipulihkan dari filter Arsip. Saat menginput paket, aplikasi
+            mengingatkan bila penerima berating Bermasalah atau nomor HP
+            sudah dipakai penerima lain.
           </p>
         </section>
 

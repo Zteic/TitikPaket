@@ -7,7 +7,8 @@ import { STATUS, STATUS_ORDER } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import { loadRecipientPhoto } from '../lib/proofs'
 import { formatScheduleDate, todayKey } from '../lib/schedule'
-import { telLink, waLink } from '../lib/utils'
+import { formatDate, telLink, waLink } from '../lib/utils'
+import { PRIVATE_NOTE_MAX } from '../lib/storage'
 
 export default function RecipientDetailSheet({
   recipient,
@@ -21,11 +22,14 @@ export default function RecipientDetailSheet({
   onShowOnMap,
   onOpenOrder,
   onRate,
+  onUpdate,
   myPos,
 }) {
   const [historyStatus, setHistoryStatus] = useState('all')
   const [historyDate, setHistoryDate] = useState('')
   const [photoUrl, setPhotoUrl] = useState('')
+  const [privateNote, setPrivateNote] = useState(recipient?.privateNote || '')
+  const [noteSaved, setNoteSaved] = useState(false)
   const recipientId = recipient?.id
 
   useEffect(() => {
@@ -70,6 +74,14 @@ export default function RecipientDetailSheet({
       (!historyDate || pkg.deliveryDate === historyDate),
   )
   const historyFiltered = historyStatus !== 'all' || Boolean(historyDate)
+  const archived = Boolean(recipient.archivedAt)
+  const noteDirty = privateNote.trim() !== (recipient.privateNote || '')
+
+  const savePrivateNote = () => {
+    if (!noteDirty || !onUpdate) return
+    onUpdate(recipient.id, { privateNote: privateNote.trim() })
+    setNoteSaved(true)
+  }
 
   return (
     <Sheet open={open} title="Data penerima" onClose={onClose}>
@@ -92,6 +104,19 @@ export default function RecipientDetailSheet({
           </div>
           {todayOrder ? <StatusBadge status={todayOrder.status} short /> : null}
         </div>
+
+        {archived ? (
+          <p className="archived-banner" role="status">
+            <Icon name="archive" size={16} />
+            <span>
+              Penerima ini diarsipkan
+              {recipient.archivedAt
+                ? ` sejak ${formatDate(recipient.archivedAt)}`
+                : ''}
+              . Riwayat, rating, dan catatan pribadi tetap tersimpan.
+            </span>
+          </p>
+        ) : null}
 
         {photoUrl ? (
           <img
@@ -138,6 +163,44 @@ export default function RecipientDetailSheet({
         </div>
 
         <RatingControl recipient={recipient} onRate={onRate} />
+
+        <div className="private-note">
+          <label className="field">
+            <span>Catatan pribadi kurir</span>
+            <textarea
+              value={privateNote}
+              maxLength={PRIVATE_NOTE_MAX}
+              rows={3}
+              placeholder="cth. Sering minta diantar sore, anjing di halaman, COD selalu kurang..."
+              aria-describedby="private-note-hint"
+              onChange={(event) => {
+                setPrivateNote(event.target.value)
+                setNoteSaved(false)
+              }}
+              onBlur={savePrivateNote}
+            />
+          </label>
+          <p className="field-hint" id="private-note-hint">
+            Hanya untuk Anda sebagai kurir. Tidak tampil di card, tidak ikut
+            ekspor CSV, dan tidak ditampilkan ke penerima.
+          </p>
+          <div className="private-note-actions">
+            {noteSaved && !noteDirty ? (
+              <span className="field-hint" role="status">
+                Catatan tersimpan.
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={savePrivateNote}
+              disabled={!noteDirty}
+            >
+              <Icon name="check" size={15} />
+              Simpan catatan
+            </button>
+          </div>
+        </div>
 
         <div className="detail-actions">
           <a
@@ -282,6 +345,33 @@ export default function RecipientDetailSheet({
             <Icon name="edit" size={17} />
             Ubah
           </button>
+          {archived ? (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => onUpdate?.(recipient.id, { archivedAt: null })}
+            >
+              <Icon name="refresh" size={17} />
+              Pulihkan
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Arsipkan "${recipient.name}"? Penerima disembunyikan dari daftar utama, riwayat tetap tersimpan dan bisa dipulihkan.`,
+                  )
+                ) {
+                  onUpdate?.(recipient.id, { archivedAt: Date.now() })
+                }
+              }}
+            >
+              <Icon name="archive" size={17} />
+              Arsipkan
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--danger-ghost"

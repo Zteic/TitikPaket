@@ -1,5 +1,5 @@
 export const APP_NAME = 'KurirPin'
-export const APP_VERSION = '0.6.0'
+export const APP_VERSION = '0.7.0'
 export const STORAGE_KEY = 'kurirpin.packages.v1'
 export const RECIPIENTS_KEY = 'kurirpin.recipients.v1'
 export const RECIPIENTS_MIGRATION_KEY = 'kurirpin.recipients.migrated.v1'

@@ -60,7 +60,15 @@ export default function MapPage({
       linkedByRecipient.get(pkg.recipientId).push(pkg)
     })
 
-    const recipientPins = recipients.map((recipient) => {
+    const recipientPins = recipients
+      .filter((recipient) => {
+        if (!recipient.archivedAt) return true
+        const linked = linkedByRecipient.get(recipient.id) || []
+        return linked.some(
+          (pkg) => pkg.deliveryDate >= today && isActiveDelivery(pkg),
+        )
+      })
+      .map((recipient) => {
       const linked = linkedByRecipient.get(recipient.id) || []
       const activeToday = linked
         .filter(
@@ -108,7 +116,7 @@ export default function MapPage({
         orderAll: order,
         orderUpcoming: order,
       }
-    })
+      })
 
     const legacyPins = packages
       .filter(

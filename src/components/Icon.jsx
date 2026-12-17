@@ -202,6 +202,13 @@ const PATHS = {
       <path d="M18.5 5.5a9 9 0 0 1 0 13" />
     </>
   ),
+  archive: (
+    <>
+      <rect x="3" y="4" width="18" height="5" rx="1" />
+      <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9" />
+      <path d="M10 13h4" />
+    </>
+  ),
   volumeOff: (
     <>
       <path d="M11 5 6 9H3v6h3l5 4z" />

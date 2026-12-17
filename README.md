@@ -36,3 +36,21 @@ lengkap dengan label alasan opsional. Warna card di tab Penerima mengikuti
 penilaian itu dan bisa disaring per warna. Penilaian bersifat pribadi,
 tidak dihitung otomatis dari data order, ikut backup JSON, dan tidak masuk
 ekspor CSV.
+
+Setiap penerima juga bisa diberi catatan pribadi kurir (terpisah dari
+catatan paket, tidak tampil di card, tidak ikut ekspor CSV) dan diarsipkan
+bila sudah pindah atau lama tidak memesan, tanpa menghapus riwayatnya.
+Penerima terarsip tersembunyi dari daftar utama dan bisa dipulihkan dari
+filter Arsip; membuat paket baru untuknya memulihkannya otomatis. Saat
+menginput paket, aplikasi memberi peringatan bila penerima berating
+Bermasalah atau nomor HP sudah dipakai penerima lain.
+
+## Deploy (GitHub Pages)
+
+Push ke `main` menjalankan workflow `.github/workflows/deploy.yml` yang
+membangun aplikasi dengan base path `/TitikPaket/` dan men-deploy-nya ke
+GitHub Pages. Aktifkan dulu di GitHub: Settings → Pages → Source:
+GitHub Actions. Setelah itu aplikasi bisa diakses di
+https://zteic.github.io/TitikPaket/ . Situs Pages bisa dibuka siapa pun
+yang tahu URL-nya, tetapi data aplikasi tersimpan lokal di browser
+masing-masing pengunjung.

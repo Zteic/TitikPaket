@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# File tes lokal
+render-test*.jsx
+test-entry.mjs
+*-test.mjs

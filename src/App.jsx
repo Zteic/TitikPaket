@@ -266,7 +266,8 @@ export default function App() {
       const existing = recipients.find((item) => recipientKey(item) === key)
       let recipientId = existing?.id || null
       if (existing) {
-        updateRecipient(existing.id, data)
+        // Pin baru untuk penerima terarsip = aktif lagi, pulihkan otomatis.
+        updateRecipient(existing.id, { ...data, archivedAt: null })
       } else {
         const created = addRecipient(data)
         recipientId = created?.id || null
@@ -276,9 +277,11 @@ export default function App() {
       setTab('map')
       setFocus({ lat: data.lat, lng: data.lng, zoom: 16, ts: Date.now() })
       notify(
-        existing
-          ? 'Data penerima diperbarui dari pin.'
-          : 'Pin disimpan di data penerima.',
+        existing?.archivedAt
+          ? 'Penerima dipulihkan dari arsip dan datanya diperbarui.'
+          : existing
+            ? 'Data penerima diperbarui dari pin.'
+            : 'Pin disimpan di data penerima.',
       )
       return
     }
@@ -441,6 +444,9 @@ export default function App() {
   const handleEnsureDeliveries = (target) => {
     const list = Array.isArray(target) ? target : target ? [target] : []
     if (!list.length) return
+    // Paket baru untuk penerima terarsip memulihkannya otomatis.
+    const restored = list.filter((item) => item.archivedAt)
+    restored.forEach((item) => updateRecipient(item.id, { archivedAt: null }))
     const result = ensureTodayDeliveries(list)
     setRecipientDetailId(null)
     if (result.created && result.existing) {
@@ -615,6 +621,7 @@ export default function App() {
         onShowOnMap={handleShowRecipientOnMap}
         onOpenOrder={handleOpenOrderFromRecipient}
         onRate={updateRecipient}
+        onUpdate={updateRecipient}
         myPos={myPos}
       />
 
@@ -629,6 +636,7 @@ export default function App() {
           mode={form.mode}
           initial={formInitial}
           recipient={formRecipient}
+          recipients={recipients}
           onClose={() => setForm(null)}
           onSubmit={handleSubmitPackage}
           onMovePin={form.mode === 'edit' ? handleMovePin : undefined}
@@ -641,6 +649,7 @@ export default function App() {
           open
           initial={recipientForm.data}
           recipientId={recipientForm.id}
+          recipients={recipients}
           onClose={() => setRecipientForm(null)}
           onSubmit={handleSaveRecipient}
           onPickOnMap={handlePickRecipientOnMap}
