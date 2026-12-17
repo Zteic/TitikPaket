@@ -65,6 +65,17 @@ export function normalizeCodAmount(input) {
     : 0
 }
 
+const RATING_TAG_KEYS = new Set(RATING_TAGS.map((tag) => tag.key))
+
+export function normalizeRating(value) {
+  return RECIPIENT_RATINGS[value] ? value : null
+}
+
+export function normalizeRatingTags(value) {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.filter((tag) => RATING_TAG_KEYS.has(tag)))]
+}
+
 export function normalizePackage(input) {
   const lat = Number(input?.lat)
   const lng = Number(input?.lng)
@@ -92,20 +103,32 @@ export function normalizePackage(input) {
     quantity,
     codAmount: normalizeCodAmount(input),
     deliveryOrder,
+    // Penilaian kurir per pesanan selesai; privat, ikut backup JSON,
+    // tidak ikut ekspor CSV. Data lama tanpa field ini aman.
+    courierRating: normalizeRating(input?.courierRating),
+    courierRatingTags: normalizeRatingTags(input?.courierRatingTags),
+    courierRatedAt: (() => {
+      const ts = Number(input?.courierRatedAt)
+      return normalizeRating(input?.courierRating) &&
+        Number.isFinite(ts) &&
+        ts > 0
+        ? ts
+        : null
+    })(),
     createdAt: created,
     updatedAt: Number(input?.updatedAt) || created,
   }
 }
 
-const RATING_TAG_KEYS = new Set(RATING_TAGS.map((tag) => tag.key))
+export const PRIVATE_NOTE_MAX = 1000
 
-export function normalizeRating(value) {
-  return RECIPIENT_RATINGS[value] ? value : null
+export function normalizePrivateNote(value) {
+  return String(value || '').trim().slice(0, PRIVATE_NOTE_MAX)
 }
 
-export function normalizeRatingTags(value) {
-  if (!Array.isArray(value)) return []
-  return [...new Set(value.filter((tag) => RATING_TAG_KEYS.has(tag)))]
+export function normalizeArchivedAt(value) {
+  const ts = Number(value)
+  return Number.isFinite(ts) && ts > 0 ? ts : null
 }
 
 export function normalizeRecipient(input) {
@@ -113,7 +136,7 @@ export function normalizeRecipient(input) {
   const lng = Number(input?.lng)
   if (!validCoordinates(lat, lng)) return null
   const created = Number(input?.createdAt) || Date.now()
-  // Rating manual kurir; data lama tanpa field ini aman jadi belum dinilai.
+  // Rating manual lama (v0.6) dipertahankan sebagai penilaian awal agregat.
   const rating = normalizeRating(input?.rating)
   const ratedAtRaw = Number(input?.ratedAt)
   return {
@@ -128,6 +151,9 @@ export function normalizeRecipient(input) {
     ratingTags: normalizeRatingTags(input?.ratingTags),
     ratedAt:
       rating && Number.isFinite(ratedAtRaw) && ratedAtRaw > 0 ? ratedAtRaw : null,
+    // Catatan pribadi kurir + arsip; data lama tanpa field ini aman.
+    privateNote: normalizePrivateNote(input?.privateNote),
+    archivedAt: normalizeArchivedAt(input?.archivedAt),
     createdAt: created,
     updatedAt: Number(input?.updatedAt) || created,
   }

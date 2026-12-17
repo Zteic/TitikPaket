@@ -120,13 +120,31 @@ export default function GuideSheet({ open, onClose }) {
         <section>
           <h3 className="section-title">Penilaian penerima</h3>
           <p className="note">
-            Di tab Penerima, warna card menunjukkan penilaian Anda sebagai
-            kurir: <strong>hijau Lancar</strong>, <strong>oranye Oke</strong>,{' '}
-            <strong>merah Bermasalah</strong>, dan abu-abu Belum dinilai. Nilai
-            dari detail penerima dengan satu ketuk, tambahkan label alasan
-            bila perlu, dan gunakan filter warna untuk menyaring daftar.
-            Penilaian ini pribadi, tidak dihitung otomatis dari data order,
-            dan tidak ditampilkan ke penerima.
+            Setiap pengiriman yang selesai bisa Anda nilai di detail paket:{' '}
+            <strong>Lancar</strong>, <strong>Oke</strong>, atau{' '}
+            <strong>Bermasalah</strong>, dengan label alasan opsional.
+            Penilaian keseluruhan penerima dihitung otomatis dari{' '}
+            <strong>5 penilaian pesanan terakhir</strong> dan menentukan warna
+            card di tab Penerima dan Paket: <strong>merah Bermasalah</strong>{' '}
+            hanya bila minimal 2 dari 5 bermasalah,{' '}
+            <strong>hijau Lancar</strong> bila minimal 3 penilaian tanpa
+            bermasalah dan mayoritas lancar, <strong>oranye Oke</strong> bila
+            sudah dinilai tapi belum memenuhi keduanya (baru 1x bermasalah
+            belum merah), dan abu-abu Belum dinilai. Jadi satu pesanan buruk
+            tidak langsung menghakimi penerima, dan penilaian lama yang
+            keluar dari 5 terakhir membuat penerima bisa pulih jadi oke atau
+            lancar. Penilaian tiap pesanan terlihat di tombol{' '}
+            <strong>Riwayat</strong> pada data penerima. Penilaian ini
+            pribadi, ikut backup JSON, tidak masuk ekspor CSV, dan tidak
+            ditampilkan ke penerima. Di data penerima juga ada{' '}
+            <strong>catatan pribadi kurir</strong> yang tidak ikut ekspor, dan
+            tombol <strong>Arsipkan</strong> untuk penerima yang sudah pindah
+            atau lama tidak memesan — riwayatnya tetap tersimpan dan bisa
+            dipulihkan dari filter Arsip. Saat menginput paket, aplikasi
+            mengingatkan bila agregat penerima Bermasalah atau nomor HP
+            sudah dipakai penerima lain. Mengetuk pin di tab Peta membuka
+            sheet antar yang ringkas: hanya alamat, paket hari ini, dan
+            tombol Telepon, WhatsApp, serta Navigasi.
           </p>
         </section>
 

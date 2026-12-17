@@ -2,17 +2,30 @@ import { useEffect, useState } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
 import StatusBadge from './StatusBadge'
-import RatingControl from './RatingControl'
+import { RatingBadge, RatingSummary } from './RatingControl'
 import { STATUS, STATUS_ORDER } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import { loadRecipientPhoto } from '../lib/proofs'
+import { aggregateRating, ratingTagLabels } from '../lib/rating'
 import { formatScheduleDate, todayKey } from '../lib/schedule'
-import { telLink, waLink } from '../lib/utils'
+import { formatDate, formatRupiah, telLink, waLink } from '../lib/utils'
+import { PRIVATE_NOTE_MAX } from '../lib/storage'
 
+// Dua mode sheet penerima:
+// - mode "detail" (dari navbar Penerima / detail paket): informasi lengkap
+//   data penerima — statistik, agregat penilaian ringkas, catatan pribadi,
+//   arsip/edit/hapus. Tombol Riwayat hanya tampil bila allowHistory
+//   (dibuka lewat navbar Penerima); jalur lain tidak bisa membuka riwayat.
+// - mode "delivery" (dari navbar Peta): hanya yang dibutuhkan saat
+//   mengantar — nama, badge agregat kecil, alamat/petunjuk, paket aktif
+//   hari ini, Telepon/WhatsApp/Navigasi, dan aksi antar. Tanpa riwayat,
+//   catatan pribadi, kontrol penilaian, arsip, edit, dan statistik lama.
 export default function RecipientDetailSheet({
   recipient,
   orders,
   open,
+  mode = 'detail',
+  allowHistory = false,
   onClose,
   onEdit,
   onDelete,
@@ -20,12 +33,15 @@ export default function RecipientDetailSheet({
   onCancelDelivery,
   onShowOnMap,
   onOpenOrder,
-  onRate,
+  onUpdate,
   myPos,
 }) {
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [historyStatus, setHistoryStatus] = useState('all')
   const [historyDate, setHistoryDate] = useState('')
   const [photoUrl, setPhotoUrl] = useState('')
+  const [privateNote, setPrivateNote] = useState(recipient?.privateNote || '')
+  const [noteSaved, setNoteSaved] = useState(false)
   const recipientId = recipient?.id
 
   useEffect(() => {
@@ -47,7 +63,11 @@ export default function RecipientDetailSheet({
 
   if (!recipient) return null
 
+  const delivery = mode === 'delivery'
   const today = todayKey()
+  const todayOrders = orders.filter(
+    (pkg) => pkg.deliveryDate === today && isActiveDelivery(pkg),
+  )
   const todayOrder = orders.find(
     (pkg) =>
       pkg.deliveryDate === today &&
@@ -57,6 +77,7 @@ export default function RecipientDetailSheet({
   const distance = myPos ? distanceMeters(myPos, recipient) : null
   const tel = telLink(recipient.phone)
   const wa = waLink(recipient.phone)
+  const aggregate = aggregateRating(recipient, orders)
   const sorted = [...orders].sort(
     (a, b) =>
       b.deliveryDate.localeCompare(a.deliveryDate) || b.createdAt - a.createdAt,
@@ -64,21 +85,149 @@ export default function RecipientDetailSheet({
   const totalPackages = orders.reduce((total, pkg) => total + pkg.quantity, 0)
   const delivered = orders.filter((pkg) => pkg.status === 'delivered').length
   const isRegular = delivered >= 3
-  const filteredHistory = sorted.filter(
-    (pkg) =>
-      (historyStatus === 'all' || pkg.status === historyStatus) &&
-      (!historyDate || pkg.deliveryDate === historyDate),
-  )
-  const historyFiltered = historyStatus !== 'all' || Boolean(historyDate)
+  const archived = Boolean(recipient.archivedAt)
+  const noteDirty = privateNote.trim() !== (recipient.privateNote || '')
+
+  const savePrivateNote = () => {
+    if (!noteDirty || !onUpdate) return
+    onUpdate(recipient.id, { privateNote: privateNote.trim() })
+    setNoteSaved(true)
+  }
+
+  // Sheet riwayat khusus penerima ini, dibuka dari tombol Riwayat.
+  if (historyOpen && !delivery && allowHistory) {
+    const filteredHistory = sorted.filter(
+      (pkg) =>
+        (historyStatus === 'all' || pkg.status === historyStatus) &&
+        (!historyDate || pkg.deliveryDate === historyDate),
+    )
+    const historyFiltered = historyStatus !== 'all' || Boolean(historyDate)
+    return (
+      <Sheet
+        open={open}
+        title={`Riwayat pesanan ${recipient.name}`}
+        onClose={onClose}
+      >
+        <div className="detail">
+          <button
+            type="button"
+            className="link-btn history-back"
+            onClick={() => setHistoryOpen(false)}
+          >
+            ← Kembali ke data penerima
+          </button>
+          <RatingSummary aggregate={aggregate} />
+          {sorted.length === 0 ? (
+            <p className="empty-inline">
+              Belum ada pesanan untuk penerima ini.
+            </p>
+          ) : (
+            <>
+              <div className="history-filters">
+                <label className="history-filter">
+                  <span>Status</span>
+                  <select
+                    value={historyStatus}
+                    onChange={(event) => setHistoryStatus(event.target.value)}
+                  >
+                    <option value="all">Semua status</option>
+                    {STATUS_ORDER.map((key) => (
+                      <option key={key} value={key}>
+                        {STATUS[key].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="history-filter">
+                  <span>Tanggal</span>
+                  <input
+                    type="date"
+                    value={historyDate}
+                    onChange={(event) => setHistoryDate(event.target.value)}
+                    aria-label="Filter tanggal riwayat"
+                  />
+                </label>
+                {historyFiltered ? (
+                  <button
+                    type="button"
+                    className="icon-btn history-filter-reset"
+                    onClick={() => {
+                      setHistoryStatus('all')
+                      setHistoryDate('')
+                    }}
+                    aria-label="Reset filter riwayat"
+                  >
+                    <Icon name="refresh" size={16} />
+                  </button>
+                ) : null}
+              </div>
+              {historyFiltered ? (
+                <p className="history-result">
+                  Menampilkan {filteredHistory.length} dari {sorted.length} pesanan
+                </p>
+              ) : null}
+              {filteredHistory.length === 0 ? (
+                <p className="empty-inline">Tidak ada riwayat yang cocok dengan filter.</p>
+              ) : (
+                <div className="history-list">
+                  {filteredHistory.map((pkg) => {
+                    const finished = !isActiveDelivery(pkg)
+                    const tagLabels = ratingTagLabels(pkg.courierRatingTags)
+                    return (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        className="history-item history-item--rich"
+                        onClick={() => onOpenOrder(pkg)}
+                      >
+                        <span className="history-date">
+                          <Icon name="calendar" size={14} />
+                          {formatScheduleDate(pkg.deliveryDate)}
+                        </span>
+                        <span className="history-main history-main--rich">
+                          {pkg.quantity} paket
+                          {pkg.codAmount > 0
+                            ? ` • COD ${formatRupiah(pkg.codAmount)}`
+                            : ''}
+                          {pkg.note ? ` • ${pkg.note}` : ''}
+                          {finished ? (
+                            <span className="history-rating">
+                              <RatingBadge rating={pkg.courierRating} />
+                              {tagLabels.length
+                                ? ` ${tagLabels.join(', ')}`
+                                : pkg.courierRating
+                                  ? ''
+                                  : ' pesanan ini belum dinilai'}
+                            </span>
+                          ) : null}
+                        </span>
+                        <StatusBadge status={pkg.status} short />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </Sheet>
+    )
+  }
 
   return (
-    <Sheet open={open} title="Data penerima" onClose={onClose}>
+    <Sheet
+      open={open}
+      title={delivery ? 'Antar ke penerima' : 'Data penerima'}
+      onClose={onClose}
+    >
       <div className="detail">
         <div className="detail-head">
           <div className="detail-head-main">
             <div className="detail-title-row">
               <h3>{recipient.name}</h3>
-              {isRegular ? (
+              {delivery ? (
+                <RatingBadge rating={aggregate.rating} />
+              ) : isRegular ? (
                 <span className="repeat-badge">
                   <Icon name="refresh" size={12} />
                   Pelanggan tetap
@@ -92,6 +241,19 @@ export default function RecipientDetailSheet({
           </div>
           {todayOrder ? <StatusBadge status={todayOrder.status} short /> : null}
         </div>
+
+        {!delivery && archived ? (
+          <p className="archived-banner" role="status">
+            <Icon name="archive" size={16} />
+            <span>
+              Penerima ini diarsipkan
+              {recipient.archivedAt
+                ? ` sejak ${formatDate(recipient.archivedAt)}`
+                : ''}
+              . Riwayat, penilaian, dan catatan pribadi tetap tersimpan.
+            </span>
+          </p>
+        ) : null}
 
         {photoUrl ? (
           <img
@@ -115,29 +277,100 @@ export default function RecipientDetailSheet({
           </div>
         ) : null}
 
-        <div className="detail-row">
-          <Icon name="pin" size={17} />
-          <p className="mono">
-            {recipient.lat.toFixed(6)}, {recipient.lng.toFixed(6)}
-          </p>
-        </div>
+        {!delivery ? (
+          <div className="detail-row">
+            <Icon name="pin" size={17} />
+            <p className="mono">
+              {recipient.lat.toFixed(6)}, {recipient.lng.toFixed(6)}
+            </p>
+          </div>
+        ) : null}
 
-        <div className="route-stats detail-stats">
-          <div className="stat">
-            <span className="stat-value">{orders.length}</span>
-            <span className="stat-label">pesanan</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value">{totalPackages}</span>
-            <span className="stat-label">paket</span>
-          </div>
-          <div className="stat">
-            <span className="stat-value">{delivered}</span>
-            <span className="stat-label">terkirim</span>
-          </div>
-        </div>
+        {delivery ? (
+          todayOrders.length ? (
+            <div className="delivery-orders">
+              <span className="field-label">Paket hari ini</span>
+              {todayOrders.map((pkg) => (
+                <button
+                  key={pkg.id}
+                  type="button"
+                  className="history-item history-item--rich"
+                  onClick={() => onOpenOrder(pkg)}
+                >
+                  <span className="history-main history-main--rich">
+                    {pkg.quantity} paket
+                    {pkg.codAmount > 0
+                      ? ` • COD ${formatRupiah(pkg.codAmount)} — tagih saat diterima`
+                      : ''}
+                    {pkg.note ? ` • ${pkg.note}` : ''}
+                  </span>
+                  <StatusBadge status={pkg.status} short />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="empty-inline">
+              Tidak ada paket aktif hari ini untuk penerima ini.
+            </p>
+          )
+        ) : (
+          <>
+            <div className="route-stats detail-stats">
+              <div className="stat">
+                <span className="stat-value">{orders.length}</span>
+                <span className="stat-label">pesanan</span>
+              </div>
+              <div className="stat">
+                <span className="stat-value">{totalPackages}</span>
+                <span className="stat-label">paket</span>
+              </div>
+              <div className="stat">
+                <span className="stat-value">{delivered}</span>
+                <span className="stat-label">terkirim</span>
+              </div>
+            </div>
 
-        <RatingControl recipient={recipient} onRate={onRate} />
+            <RatingSummary aggregate={aggregate} />
+
+            <div className="private-note">
+              <label className="field">
+                <span>Catatan pribadi kurir</span>
+                <textarea
+                  value={privateNote}
+                  maxLength={PRIVATE_NOTE_MAX}
+                  rows={3}
+                  placeholder="cth. Sering minta diantar sore, anjing di halaman, COD selalu kurang..."
+                  aria-describedby="private-note-hint"
+                  onChange={(event) => {
+                    setPrivateNote(event.target.value)
+                    setNoteSaved(false)
+                  }}
+                  onBlur={savePrivateNote}
+                />
+              </label>
+              <p className="field-hint" id="private-note-hint">
+                Hanya untuk Anda sebagai kurir. Tidak tampil di card, tidak ikut
+                ekspor CSV, dan tidak ditampilkan ke penerima.
+              </p>
+              <div className="private-note-actions">
+                {noteSaved && !noteDirty ? (
+                  <span className="field-hint" role="status">
+                    Catatan tersimpan.
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={savePrivateNote}
+                  disabled={!noteDirty}
+                >
+                  <Icon name="check" size={15} />
+                  Simpan catatan
+                </button>
+              </div>
+            </div>
+          </>
+        )}
 
         <div className="detail-actions">
           <a
@@ -171,134 +404,91 @@ export default function RecipientDetailSheet({
           )}
         </div>
 
-        {tel || wa ? (
-          <div className="detail-actions">
-            {tel ? (
-              <a className="btn btn--ghost btn--sm" href={tel}>
-                <Icon name="phone" size={15} />
-                Telepon
-              </a>
-            ) : null}
-            {wa ? (
-              <a
-                className="btn btn--ghost btn--sm"
-                href={wa}
-                target="_blank"
-                rel="noreferrer"
+        <div className="detail-actions">
+          {tel ? (
+            <a className="btn btn--ghost btn--sm" href={tel}>
+              <Icon name="phone" size={15} />
+              Telepon
+            </a>
+          ) : null}
+          {wa ? (
+            <a
+              className="btn btn--ghost btn--sm"
+              href={wa}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Icon name="message" size={15} />
+              WhatsApp
+            </a>
+          ) : null}
+          {!delivery && allowHistory ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => setHistoryOpen(true)}
+            >
+              <Icon name="clock" size={15} />
+              Riwayat{orders.length ? ` (${orders.length})` : ''}
+            </button>
+          ) : null}
+        </div>
+
+        {!delivery ? (
+          <div className="detail-footer">
+            <button type="button" className="btn btn--ghost" onClick={onShowOnMap}>
+              <Icon name="map" size={17} />
+              Lihat di peta
+            </button>
+            <button type="button" className="btn btn--ghost" onClick={() => onEdit(recipient)}>
+              <Icon name="edit" size={17} />
+              Ubah
+            </button>
+            {archived ? (
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => onUpdate?.(recipient.id, { archivedAt: null })}
               >
-                <Icon name="message" size={15} />
-                WhatsApp
-              </a>
-            ) : null}
+                <Icon name="refresh" size={17} />
+                Pulihkan
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Arsipkan "${recipient.name}"? Penerima disembunyikan dari daftar utama, riwayat tetap tersimpan dan bisa dipulihkan.`,
+                    )
+                  ) {
+                    onUpdate?.(recipient.id, { archivedAt: Date.now() })
+                  }
+                }}
+              >
+                <Icon name="archive" size={17} />
+                Arsipkan
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn--danger-ghost"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Hapus data penerima "${recipient.name}"? Riwayat paket tetap tersimpan.`,
+                  )
+                ) {
+                  onDelete(recipient.id)
+                }
+              }}
+            >
+              <Icon name="trash" size={17} />
+              Hapus
+            </button>
           </div>
         ) : null}
-
-        <div className="divider" />
-
-        <h4 className="history-title">Riwayat pesanan</h4>
-        {sorted.length === 0 ? (
-          <p className="empty-inline">
-            Belum ada pesanan. Gunakan tombol Antar paket untuk membuat
-            pengantaran hari ini.
-          </p>
-        ) : (
-          <>
-            <div className="history-filters">
-              <label className="history-filter">
-                <span>Status</span>
-                <select
-                  value={historyStatus}
-                  onChange={(event) => setHistoryStatus(event.target.value)}
-                >
-                  <option value="all">Semua status</option>
-                  {STATUS_ORDER.map((key) => (
-                    <option key={key} value={key}>
-                      {STATUS[key].label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="history-filter">
-                <span>Tanggal</span>
-                <input
-                  type="date"
-                  value={historyDate}
-                  onChange={(event) => setHistoryDate(event.target.value)}
-                  aria-label="Filter tanggal riwayat"
-                />
-              </label>
-              {historyFiltered ? (
-                <button
-                  type="button"
-                  className="icon-btn history-filter-reset"
-                  onClick={() => {
-                    setHistoryStatus('all')
-                    setHistoryDate('')
-                  }}
-                  aria-label="Reset filter riwayat"
-                >
-                  <Icon name="refresh" size={16} />
-                </button>
-              ) : null}
-            </div>
-            {historyFiltered ? (
-              <p className="history-result">
-                Menampilkan {filteredHistory.length} dari {sorted.length} pesanan
-              </p>
-            ) : null}
-            {filteredHistory.length === 0 ? (
-              <p className="empty-inline">Tidak ada riwayat yang cocok dengan filter.</p>
-            ) : (
-              <div className="history-list">
-                {filteredHistory.map((pkg) => (
-                  <button
-                    key={pkg.id}
-                    type="button"
-                    className="history-item"
-                    onClick={() => onOpenOrder(pkg)}
-                  >
-                    <span className="history-date">
-                      <Icon name="calendar" size={14} />
-                      {formatScheduleDate(pkg.deliveryDate)}
-                    </span>
-                    <span className="history-main">
-                      {pkg.quantity} paket
-                      {isActiveDelivery(pkg) ? '' : ' • selesai'}
-                    </span>
-                    <StatusBadge status={pkg.status} short />
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-
-        <div className="detail-footer">
-          <button type="button" className="btn btn--ghost" onClick={onShowOnMap}>
-            <Icon name="map" size={17} />
-            Lihat di peta
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => onEdit(recipient)}>
-            <Icon name="edit" size={17} />
-            Ubah
-          </button>
-          <button
-            type="button"
-            className="btn btn--danger-ghost"
-            onClick={() => {
-              if (
-                window.confirm(
-                  `Hapus data penerima "${recipient.name}"? Riwayat paket tetap tersimpan.`,
-                )
-              ) {
-                onDelete(recipient.id)
-              }
-            }}
-          >
-            <Icon name="trash" size={17} />
-            Hapus
-          </button>
-        </div>
       </div>
     </Sheet>
   )

@@ -1,5 +1,5 @@
 export const APP_NAME = 'KurirPin'
-export const APP_VERSION = '0.6.0'
+export const APP_VERSION = '0.8.0'
 export const STORAGE_KEY = 'kurirpin.packages.v1'
 export const RECIPIENTS_KEY = 'kurirpin.recipients.v1'
 export const RECIPIENTS_MIGRATION_KEY = 'kurirpin.recipients.migrated.v1'
@@ -70,8 +70,10 @@ export const STATUS = {
   },
 }
 
-// Penilaian penerima murni manual oleh kurir yang mengantar; tidak pernah
-// dihitung otomatis dari data order. Warna card mengikuti rating ini.
+// Penilaian per pesanan oleh kurir yang mengantar (Lancar/Oke/Bermasalah).
+// Penilaian keseluruhan penerima adalah agregat 5 penilaian pesanan
+// terakhir — lihat aturan lengkap di lib/rating.js. Warna card mengikuti
+// agregat itu, jadi satu pesanan bermasalah tidak langsung membuat merah.
 export const RECIPIENT_RATING_ORDER = ['lancar', 'oke', 'bermasalah']
 
 export const RECIPIENT_RATINGS = {
@@ -110,7 +112,7 @@ export const RECIPIENT_RATINGS = {
 export const UNRATED_META = {
   key: 'belum',
   label: 'Belum dinilai',
-  hint: 'Kurir belum memberi penilaian',
+  hint: 'Belum ada penilaian pesanan',
   color: '#94a3b8',
   tint: 'transparent',
   badgeBg: '#e2e8f0',

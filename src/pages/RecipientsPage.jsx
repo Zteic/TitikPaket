@@ -4,6 +4,7 @@ import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { RECIPIENT_RATING_ORDER, RECIPIENT_RATINGS } from '../lib/constants'
+import { aggregateRatingsByRecipient } from '../lib/rating'
 import { distanceMeters } from '../lib/geo'
 import { searchRecipients } from '../lib/search'
 import { todayKey } from '../lib/schedule'
@@ -52,27 +53,41 @@ export default function RecipientsPage({
     return map
   }, [packages])
 
+  const aggregates = useMemo(
+    () => aggregateRatingsByRecipient(recipients, packages),
+    [recipients, packages],
+  )
+
   const ratingCounts = useMemo(() => {
-    const counts = { all: recipients.length, belum: 0 }
+    const active = recipients.filter((recipient) => !recipient.archivedAt)
+    const counts = {
+      all: active.length,
+      belum: 0,
+      arsip: recipients.length - active.length,
+    }
     RECIPIENT_RATING_ORDER.forEach((key) => {
       counts[key] = 0
     })
-    recipients.forEach((recipient) => {
-      if (RECIPIENT_RATINGS[recipient.rating]) counts[recipient.rating] += 1
+    active.forEach((recipient) => {
+      const key = aggregates.get(recipient.id)?.key || 'belum'
+      if (RECIPIENT_RATINGS[key]) counts[key] += 1
       else counts.belum += 1
     })
     return counts
-  }, [recipients])
+  }, [recipients, aggregates])
 
   const visible = useMemo(() => {
     const searched = searchRecipients(recipients, query)
     const list =
-      ratingFilter === 'all'
-        ? searched
-        : searched.filter((recipient) =>
-            ratingFilter === 'belum'
-              ? !RECIPIENT_RATINGS[recipient.rating]
-              : recipient.rating === ratingFilter,
+      ratingFilter === 'arsip'
+        ? searched.filter((recipient) => recipient.archivedAt)
+        : searched.filter(
+            (recipient) =>
+              !recipient.archivedAt &&
+              (ratingFilter === 'all' ||
+                (ratingFilter === 'belum'
+                  ? aggregates.get(recipient.id)?.key === 'belum'
+                  : aggregates.get(recipient.id)?.key === ratingFilter)),
           )
     if (sortMode === 'distance' && myPos) {
       return [...list].sort(
@@ -82,7 +97,7 @@ export default function RecipientsPage({
       )
     }
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'id'))
-  }, [recipients, query, ratingFilter, sortMode, myPos])
+  }, [recipients, query, ratingFilter, sortMode, myPos, aggregates])
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
   const selectedRecipients = useMemo(
@@ -146,7 +161,10 @@ export default function RecipientsPage({
       <div className="page-head">
         <div>
           <h1>Data penerima</h1>
-          <p className="page-sub">{recipients.length} penerima tersimpan</p>
+          <p className="page-sub">
+            {ratingCounts.all} penerima aktif
+            {ratingCounts.arsip ? ` • ${ratingCounts.arsip} diarsipkan` : ''}
+          </p>
         </div>
         <div className="page-actions">
           {selectionMode ? (
@@ -247,6 +265,16 @@ export default function RecipientsPage({
           Belum dinilai
           <span className="chip-count">{ratingCounts.belum}</span>
         </button>
+        <button
+          type="button"
+          className={`chip ${ratingFilter === 'arsip' ? 'is-active' : ''}`}
+          aria-pressed={ratingFilter === 'arsip'}
+          onClick={() => setRatingFilter('arsip')}
+        >
+          <Icon name="archive" size={14} />
+          Arsip
+          <span className="chip-count">{ratingCounts.arsip}</span>
+        </button>
       </div>
 
       {selectionMode && visible.length > 1 ? (
@@ -276,8 +304,10 @@ export default function RecipientsPage({
           <p>
             {recipients.length === 0
               ? 'Tap peta untuk menyimpan pin penerima pertama, lalu data akan muncul di sini.'
-              : ratingFilter !== 'all'
-                ? 'Tidak ada penerima dengan penilaian ini. Coba filter lain.'
+              : ratingFilter === 'arsip'
+                ? 'Belum ada penerima yang diarsipkan.'
+                : ratingFilter !== 'all'
+                  ? 'Tidak ada penerima dengan penilaian ini. Coba filter lain.'
                 : 'Coba kata kunci lain atau potongan nomor telepon.'}
           </p>
         </div>
@@ -289,12 +319,13 @@ export default function RecipientsPage({
               <RecipientCard
                 key={recipient.id}
                 recipient={recipient}
+                aggregate={aggregates.get(recipient.id)}
                 stats={stats}
                 todayOrder={stats.todayOrder}
                 selected={selectedSet.has(recipient.id)}
                 selectable={selectionMode}
                 onToggleSelect={toggleSelect}
-                onOpen={(item) => onOpenDetail(item.id)}
+                onOpen={(item) => onOpenDetail(item.id, 'detail', true)}
               />
             )
           })}

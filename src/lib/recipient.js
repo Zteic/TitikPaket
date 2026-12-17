@@ -1,3 +1,4 @@
+import { aggregateRating } from './rating'
 import { dateKey } from './schedule'
 import { createId, normalizePhone } from './utils'
 
@@ -56,4 +57,36 @@ export function migrateLegacyPackages(packages) {
     }
   })
   return { packages: linked, recipients }
+}
+
+export { ratingTagLabels } from './rating'
+
+// Peringatan non-blocking saat input paket untuk penerima yang agregat
+// penilaiannya bermasalah (>=2 dari 5 penilaian pesanan terakhir).
+export function problematicWarning(recipient, packages = []) {
+  if (!recipient) return ''
+  const aggregate = aggregateRating(recipient, packages)
+  if (aggregate.key !== 'bermasalah') return ''
+  const reason = aggregate.topTags.length
+    ? `: ${aggregate.topTags.join(', ').toLowerCase()}`
+    : ''
+  return `Penerima ini bermasalah (${aggregate.counts.bermasalah} dari ${aggregate.total} penilaian terakhir)${reason}. Hubungi dulu sebelum berangkat?`
+}
+
+// Cari penerima lain dengan nomor sama (08/62/+62 dianggap sama).
+export function findDuplicateByPhone(recipients, phone, excludeId = null) {
+  const normalized = normalizePhone(phone)
+  if (normalized.length < 8) return null
+  return (
+    (recipients || []).find(
+      (item) =>
+        item.id !== excludeId && normalizePhone(item.phone) === normalized,
+    ) || null
+  )
+}
+
+export function duplicatePhoneWarning(recipient) {
+  if (!recipient) return ''
+  const archived = recipient.archivedAt ? ' (sedang diarsipkan)' : ''
+  return `Nomor ini sudah dipakai penerima "${recipient.name}"${archived}. Periksa agar tidak duplikat.`
 }

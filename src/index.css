@@ -3950,3 +3950,144 @@ html[data-theme='dark'] .rating-tag.is-active {
   background: #e2e8f0;
   border-color: #e2e8f0;
 }
+
+/* ---------- Catatan pribadi, peringatan input, arsip ---------- */
+
+.form-warnings {
+  display: grid;
+  gap: 8px;
+}
+
+.form-warning {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 12px;
+}
+
+.form-warning > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.form-warning--red {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #ef4444;
+}
+
+html[data-theme='dark'] .form-warning {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+html[data-theme='dark'] .form-warning--red {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.private-note {
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.08));
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.private-note .field {
+  margin-bottom: 6px;
+}
+
+.private-note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.archived-banner {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-2);
+  background: var(--surface-2, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.archived-banner > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+/* ---------- Agregat penilaian, riwayat, sheet antar ---------- */
+
+.rating-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.rating-summary-text {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.pkg-rating {
+  display: inline-flex;
+  margin-top: 4px;
+}
+
+.history-back {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 0.8125rem;
+}
+
+.history-item--rich {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.history-item--rich .history-date {
+  grid-column: 1 / -1;
+}
+
+.history-main--rich {
+  overflow: visible;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.history-rating {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.delivery-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.delivery-orders .field-label {
+  margin-bottom: 2px;
+}

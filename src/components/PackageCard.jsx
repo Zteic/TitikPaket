@@ -1,11 +1,14 @@
 import Icon from './Icon'
 import StatusBadge from './StatusBadge'
+import { RatingBadge } from './RatingControl'
+import { ratingMeta } from '../lib/constants'
 import { distanceMeters, formatDistance, isActiveDelivery } from '../lib/geo'
 import { formatScheduleDate, isTodayKey } from '../lib/schedule'
 import { formatRupiah } from '../lib/utils'
 
 export default function PackageCard({
   pkg,
+  aggregate,
   myPos,
   onOpen,
   orderNumber = null,
@@ -14,6 +17,7 @@ export default function PackageCard({
   onMoveUp,
   onMoveDown,
 }) {
+  const meta = ratingMeta(aggregate?.rating)
   const distance = myPos ? distanceMeters(myPos, pkg) : null
   const active = isActiveDelivery(pkg)
   const schedule = formatScheduleDate(pkg.deliveryDate)
@@ -28,7 +32,7 @@ export default function PackageCard({
 
   return (
     <article
-      className="pkg-card"
+      className={`pkg-card rcp-card rcp-card--${meta.key}`}
       role="button"
       tabIndex={0}
       onClick={() => onOpen(pkg)}
@@ -45,6 +49,9 @@ export default function PackageCard({
             <h3>{pkg.name}</h3>
           </div>
           {pkg.phone ? <span className="pkg-phone">{pkg.phone}</span> : null}
+          <span className="pkg-rating">
+            <RatingBadge rating={aggregate?.rating} />
+          </span>
         </div>
         <StatusBadge status={pkg.status} short />
       </div>
