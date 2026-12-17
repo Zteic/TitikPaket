@@ -95,6 +95,10 @@ export function removeRecipientPhoto(recipientId) {
   return removeBlob(RECIPIENT_STORE, recipientId, 'Gagal menghapus foto penerima.')
 }
 
+export function clearProofs() {
+  return clearBlobStore(PROOF_STORE, 'Gagal menghapus foto bukti.')
+}
+
 export function clearRecipientPhotos() {
   return clearBlobStore(RECIPIENT_STORE, 'Gagal menghapus foto penerima.')
 }

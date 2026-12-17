@@ -15,7 +15,7 @@ import {
   saveRecipients,
   saveSettings,
 } from '../lib/storage'
-import { clearRecipientPhotos } from '../lib/proofs'
+import { clearProofs, clearRecipientPhotos } from '../lib/proofs'
 import { todayKey } from '../lib/schedule'
 import { buildTodayDeliveries } from '../lib/deliveries'
 import { nowIso } from '../lib/utils'
@@ -61,15 +61,29 @@ export default function PackagesProvider({ children }) {
   const restorePackage = useCallback((pkg) => {
     const normalized = normalizePackage(pkg)
     if (!normalized) return null
-    setPackages((prev) => [normalized, ...prev])
+    setPackages((prev) =>
+      prev.some((item) => item.id === normalized.id)
+        ? prev
+        : [normalized, ...prev],
+    )
     return normalized
   }, [])
 
   const updatePackage = useCallback((id, patch) => {
     setPackages((prev) =>
-      prev.map((pkg) =>
-        pkg.id === id ? { ...pkg, ...patch, updatedAt: nowIso() } : pkg,
-      ),
+      prev.map((pkg) => {
+        if (pkg.id !== id) return pkg
+        // Route every patch through the normalizer so an invalid status,
+        // coordinate, quantity, or COD amount can never reach storage.
+        const normalized = normalizePackage({
+          ...pkg,
+          ...patch,
+          id: pkg.id,
+          createdAt: pkg.createdAt,
+          updatedAt: nowIso(),
+        })
+        return normalized || pkg
+      }),
     )
   }, [])
 
@@ -115,11 +129,17 @@ export default function PackagesProvider({ children }) {
 
   const updateRecipient = useCallback((id, patch) => {
     setRecipients((prev) =>
-      prev.map((recipient) =>
-        recipient.id === id
-          ? { ...recipient, ...patch, updatedAt: nowIso() }
-          : recipient,
-      ),
+      prev.map((recipient) => {
+        if (recipient.id !== id) return recipient
+        const normalized = normalizeRecipient({
+          ...recipient,
+          ...patch,
+          id: recipient.id,
+          createdAt: recipient.createdAt,
+          updatedAt: nowIso(),
+        })
+        return normalized || recipient
+      }),
     )
   }, [])
 
@@ -151,12 +171,14 @@ export default function PackagesProvider({ children }) {
     setPackages(list.map(normalizePackage).filter(Boolean))
     setRecipients(recipientList.map(normalizeRecipient).filter(Boolean))
     clearRecipientPhotos().catch(() => {})
+    clearProofs().catch(() => {})
   }, [])
 
   const clearAll = useCallback(() => {
     setPackages([])
     setRecipients([])
     clearRecipientPhotos().catch(() => {})
+    clearProofs().catch(() => {})
   }, [])
 
   const setStartPoint = useCallback((point) => {

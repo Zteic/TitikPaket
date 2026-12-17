@@ -4,7 +4,7 @@ import Icon from './Icon'
 import RecipientPhotoField from './RecipientPhotoField'
 import StatusPicker from './StatusPicker'
 import QuantityInput from './QuantityInput'
-import { formatCoordinate } from '../lib/utils'
+import { formatCoordinate, formatRupiah } from '../lib/utils'
 import { todayKey } from '../lib/schedule'
 
 export default function PackageForm({
@@ -23,6 +23,9 @@ export default function PackageForm({
   const [status, setStatus] = useState(initial?.status || 'pending')
   const [deliveryDate, setDeliveryDate] = useState(initial?.deliveryDate || todayKey())
   const [quantity, setQuantity] = useState(initial?.quantity || 1)
+  const [codAmount, setCodAmount] = useState(
+    initial?.codAmount ? String(initial.codAmount) : '',
+  )
   const [photoChange, setPhotoChange] = useState(null)
   const [error, setError] = useState('')
   const isEdit = mode === 'edit'
@@ -58,6 +61,7 @@ export default function PackageForm({
       status,
       deliveryDate,
       quantity,
+      codAmount: codAmount ? Number(codAmount) : 0,
     })
   }
 
@@ -143,7 +147,7 @@ export default function PackageForm({
             onChange={(event) => setNote(event.target.value)}
             placeholder={
               isEdit
-                ? 'cth. COD Rp85.000 / fragile'
+                ? 'cth. fragile, jangan dibanting'
                 : 'cth. langganan bulanan, rumah kos'
             }
           />
@@ -169,6 +173,26 @@ export default function PackageForm({
                 <QuantityInput value={quantity} onChange={setQuantity} />
               </div>
             </div>
+
+            <label className="field">
+              <span>Nominal COD (Rp)</span>
+              <input
+                type="text"
+                value={codAmount ? Number(codAmount).toLocaleString('id-ID') : ''}
+                onChange={(event) =>
+                  setCodAmount(event.target.value.replace(/\D/g, '').slice(0, 9))
+                }
+                placeholder="cth. 85.000"
+                inputMode="numeric"
+                autoComplete="off"
+                aria-describedby="cod-hint"
+              />
+              <span className="field-hint" id="cod-hint">
+                {codAmount
+                  ? `Tagih ${formatRupiah(Number(codAmount))} saat paket diterima.`
+                  : 'Kosongkan bila bukan COD. Total COD hari ini muncul di daftar paket.'}
+              </span>
+            </label>
 
             <div className="field">
               <span>Status pengantaran</span>

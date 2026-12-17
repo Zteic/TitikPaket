@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ToastContext from './toastContext'
 
 export default function ToastProvider({ children }) {
@@ -18,6 +18,13 @@ export default function ToastProvider({ children }) {
     if (timer.current) clearTimeout(timer.current)
     setToast(null)
   }, [])
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
 
   const value = useMemo(() => ({ toast, notify, dismiss }), [toast, notify, dismiss])
   return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>

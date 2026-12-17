@@ -16,12 +16,22 @@ export function normalizePhone(phone) {
 
 export function waLink(phone) {
   const digits = normalizePhone(phone)
-  return digits ? `https://wa.me/${digits}` : ''
+  // wa.me needs a full international number; a short/local fragment would
+  // open a dead chat, so treat anything implausible as no link.
+  return digits.length >= 10 && digits.length <= 15
+    ? `https://wa.me/${digits}`
+    : ''
 }
 
 export function telLink(phone) {
   const digits = String(phone || '').replace(/[^\d+]/g, '')
-  return digits ? `tel:${digits}` : ''
+  const digitCount = digits.replace(/\D/g, '').length
+  return digitCount >= 7 && digitCount <= 15 ? `tel:${digits}` : ''
+}
+
+export function formatRupiah(amount) {
+  const value = Math.max(0, Math.floor(Number(amount) || 0))
+  return `Rp${value.toLocaleString('id-ID')}`
 }
 
 export function escapeRegExp(value) {

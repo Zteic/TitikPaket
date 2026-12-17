@@ -193,10 +193,13 @@ export function googleMapsPinUrl(target) {
 
 export function googleMapsRouteUrl(origin, orderedStops) {
   if (!origin || !orderedStops.length) return ''
-  const dest = orderedStops[orderedStops.length - 1].pkg
-  const waypoints = orderedStops
+  // Google Maps accepts the origin plus at most 10 stops. Cap the list
+  // first, otherwise a long route would jump straight to the final stop
+  // and silently skip every stop after the ninth waypoint.
+  const capped = orderedStops.slice(0, 10)
+  const dest = capped[capped.length - 1].pkg
+  const waypoints = capped
     .slice(0, -1)
-    .slice(0, 9)
     .map((stop) => `${stop.pkg.lat},${stop.pkg.lng}`)
   const params = [
     'api=1',

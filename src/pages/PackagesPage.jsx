@@ -6,6 +6,8 @@ import { STATUS, STATUS_ORDER } from '../lib/constants'
 import { isActiveDelivery, orderDeliveries } from '../lib/geo'
 import { searchPackages } from '../lib/search'
 import { formatScheduleDate, todayKey, tomorrowKey } from '../lib/schedule'
+import { summarizeCod } from '../lib/reporting'
+import { formatRupiah } from '../lib/utils'
 
 export default function PackagesPage({ onOpenDetail, datePreset }) {
   const {
@@ -96,7 +98,9 @@ export default function PackagesPage({ onOpenDetail, datePreset }) {
       (sum, pkg) => sum + (pkg.quantity || 0),
       0,
     )
+    const cod = summarizeCod(dateFiltered)
     return {
+      cod,
       total,
       delivered,
       failed,
@@ -254,6 +258,19 @@ export default function PackagesPage({ onOpenDetail, datePreset }) {
               <strong>{dailySummary.quantity}</strong> paket
             </span>
           </div>
+          {dailySummary.cod.codStops > 0 ? (
+            <div className="daily-cod" aria-label="Ringkasan COD">
+              <span className="daily-cod-item">
+                <Icon name="wallet" size={15} />
+                COD terkumpul
+                <strong>{formatRupiah(dailySummary.cod.collected)}</strong>
+              </span>
+              <span className="daily-cod-item">
+                Belum ditagih
+                <strong>{formatRupiah(dailySummary.cod.outstanding)}</strong>
+              </span>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
