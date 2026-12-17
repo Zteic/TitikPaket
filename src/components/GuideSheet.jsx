@@ -52,7 +52,13 @@ export default function GuideSheet({ open, onClose }) {
                 <strong>Atur rute dan navigasi</strong>
                 <p>
                   Urutan rute mengikuti prioritas status lalu jarak terdekat.
-                  Mulai navigasi dari tombol Rute hari ini di tab Dashboard. Saat membuka Peta, pin pengiriman hari ini selalu aktif lebih dulu.
+                  Navigasi utama berjalan di dalam aplikasi: tekan Mulai
+                  navigasi di Dashboard, detail paket, data penerima, atau
+                  Rute hari ini. Google Maps hanya cadangan kecil bila rute
+                  internal gagal atau Anda membutuhkannya. Navigasi internal
+                  butuh internet untuk peta dan rute jalan, dan tidak
+                  menampilkan kemacetan langsung. Saat membuka Peta, pin
+                  pengiriman hari ini selalu aktif lebih dulu.
                 </p>
               </div>
             </li>

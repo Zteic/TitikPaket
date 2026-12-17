@@ -21,6 +21,7 @@ export default function DetailSheet({
   onUpdate,
   onOpenRecipient,
   onOpenRoute,
+  onStartNavigation,
   recipientAggregate,
   myPos,
 }) {
@@ -157,12 +158,22 @@ export default function DetailSheet({
           </div>
         ) : null}
 
-        {((active && onOpenRoute) || !linked) ? (
+        {(active || !linked) ? (
           <div className="detail-actions">
-            {active && onOpenRoute ? (
+            {active && onStartNavigation ? (
               <button
                 type="button"
                 className="btn btn--accent"
+                onClick={() => onStartNavigation(pkg)}
+              >
+                <Icon name="navigation" size={17} />
+                Mulai navigasi
+              </button>
+            ) : null}
+            {active && onOpenRoute ? (
+              <button
+                type="button"
+                className="btn btn--ghost"
                 onClick={() => onOpenRoute(pkg)}
               >
                 <Icon name="route" size={17} />
@@ -171,15 +182,6 @@ export default function DetailSheet({
             ) : null}
             {!linked ? (
               <>
-                <a
-                  className="btn btn--ghost"
-                  href={googleMapsNavigateUrl(pkg)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Icon name="navigation" size={17} />
-                  Google Maps
-                </a>
                 {tel ? (
                   <a className="btn btn--ghost" href={tel}>
                     <Icon name="phone" size={17} />
@@ -196,6 +198,18 @@ export default function DetailSheet({
             ) : null}
           </div>
         ) : null}
+
+        <div className="detail-actions detail-actions--backup">
+          <a
+            className="btn btn--ghost btn--sm"
+            href={googleMapsNavigateUrl(pkg)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="map" size={15} />
+            Google Maps (cadangan)
+          </a>
+        </div>
 
         <div className="detail-footer">
           {onShowOnMap ? (

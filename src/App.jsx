@@ -62,6 +62,8 @@ export default function App() {
   const [draftPoint, setDraftPoint] = useState(null)
   const [crosshair, setCrosshair] = useState(false)
   const [navigationId, setNavigationId] = useState(null)
+  // Navigasi internal menuju titik penerima tanpa paket aktif.
+  const [navigationRecipient, setNavigationRecipient] = useState(null)
   // Halaman rute lama dibuka sebagai subview dari tab Dashboard.
   const [routeOpen, setRouteOpen] = useState(false)
   const [packageDatePreset, setPackageDatePreset] = useState(null)
@@ -348,6 +350,7 @@ export default function App() {
     if (!pkg) return
     closeSheets()
     setRouteFocus(null)
+    setNavigationRecipient(null)
     if (pkg.status === 'pending') {
       setStatus(pkg.id, 'delivering')
     }
@@ -355,7 +358,28 @@ export default function App() {
     notify('Navigasi dimulai. Ikuti petunjuk arah.')
   }
 
+  // Navigasi internal adalah aksi utama di semua titik masuk. Bila
+  // penerima punya paket aktif, navigasi memakai paket itu. Bila tidak,
+  // navigasi tetap di dalam aplikasi menuju titik penerima.
+  const handleStartRecipientNavigation = (recipient, activePkg) => {
+    if (activePkg) {
+      handleStartNavigation(activePkg)
+      return
+    }
+    if (!recipient) return
+    closeSheets()
+    setRouteFocus(null)
+    setNavigationId(null)
+    setNavigationRecipient(recipient)
+    notify('Navigasi dimulai. Ikuti petunjuk arah.')
+  }
+
   const handleCloseNavigation = () => {
+    if (navigationRecipient) {
+      setNavigationRecipient(null)
+      setTab('map')
+      return
+    }
     setNavigationId(null)
     setTab('dashboard')
     setRouteOpen(true)
@@ -530,12 +554,25 @@ export default function App() {
     setRecipientDetailId(id)
   }
 
-  if (navigationPkg) {
+  if (navigationPkg || navigationRecipient) {
+    const destinationOnly = !navigationPkg
+    const navPkg = navigationPkg || {
+      id: `recipient:${navigationRecipient.id}`,
+      name: navigationRecipient.name,
+      address: navigationRecipient.address || '',
+      lat: navigationRecipient.lat,
+      lng: navigationRecipient.lng,
+      quantity: 0,
+      codAmount: 0,
+      deliveryDate: todayKey(),
+      status: 'pending',
+    }
     return (
       <div className="app app--nav">
         <NavigationPage
-          key={navigationPkg.id}
-          pkg={navigationPkg}
+          key={navPkg.id}
+          pkg={navPkg}
+          destinationOnly={destinationOnly}
           onClose={handleCloseNavigation}
           onNext={handleNextNavigation}
         />
@@ -619,6 +656,7 @@ export default function App() {
                 onOpenRoute={handleOpenRoute}
                 onOpenTab={handleTabChange}
                 onOpenDetail={openDetail}
+                onStartNavigation={handleStartNavigation}
               />
             ) : null}
           </>
@@ -643,6 +681,7 @@ export default function App() {
         onUpdate={updatePackage}
         onOpenRecipient={handleOpenRecipientFromPackage}
         onOpenRoute={handleOpenRoutePackage}
+        onStartNavigation={handleStartNavigation}
         recipientAggregate={detailRecipientAggregate}
         myPos={myPos}
       />
@@ -661,6 +700,7 @@ export default function App() {
         onCancelDelivery={handleCancelDelivery}
         onShowOnMap={handleShowRecipientOnMap}
         onOpenOrder={handleOpenOrderFromRecipient}
+        onStartNavigation={handleStartRecipientNavigation}
         onUpdate={updateRecipient}
         myPos={myPos}
       />

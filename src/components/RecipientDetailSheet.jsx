@@ -33,6 +33,7 @@ export default function RecipientDetailSheet({
   onCancelDelivery,
   onShowOnMap,
   onOpenOrder,
+  onStartNavigation,
   onUpdate,
   myPos,
 }) {
@@ -354,15 +355,16 @@ export default function RecipientDetailSheet({
         )}
 
         <div className="detail-actions">
-          <a
+          <button
+            type="button"
             className="btn btn--accent"
-            href={googleMapsNavigateUrl(recipient)}
-            target="_blank"
-            rel="noreferrer"
+            onClick={() =>
+              onStartNavigation?.(recipient, todayOrders[0] || null)
+            }
           >
             <Icon name="navigation" size={17} />
-            Navigasi
-          </a>
+            {todayOrders.length ? 'Mulai navigasi' : 'Navigasi ke penerima'}
+          </button>
           {todayOrder && isActiveDelivery(todayOrder) ? (
             <button
               type="button"
@@ -413,6 +415,15 @@ export default function RecipientDetailSheet({
               Riwayat{orders.length ? ` (${orders.length})` : ''}
             </button>
           ) : null}
+          <a
+            className="btn btn--ghost btn--sm"
+            href={googleMapsNavigateUrl(recipient)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="map" size={15} />
+            Google Maps (cadangan)
+          </a>
         </div>
 
         {!delivery ? (

@@ -4477,3 +4477,8 @@ html[data-theme='dark'] .dash-next:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* Navigasi internal utama, Google Maps hanya cadangan kecil. */
+.detail-actions--backup { margin-top: 8px; }
+.dash-next-nav { margin-top: 10px; }
+.nav-backup-link { align-self: flex-start; margin-top: 8px; }

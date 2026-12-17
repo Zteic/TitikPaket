@@ -11,6 +11,7 @@ import {
   distanceMeters,
   formatDistance,
   formatDuration,
+  googleMapsNavigateUrl,
   orderDeliveries,
   routeProgress,
 } from '../lib/geo'
@@ -28,7 +29,7 @@ const OFF_ROUTE_METERS = 45
 const REROUTE_DELAY_MS = 6000
 const ARRIVAL_METERS = 35
 
-export default function NavigationPage({ pkg, onClose, onNext }) {
+export default function NavigationPage({ pkg, destinationOnly = false, onClose, onNext }) {
   const { packages, setStatus, updatePackage } = usePackages()
   const { notify } = useToast()
   const live = useLiveLocation(true)
@@ -415,10 +416,12 @@ export default function NavigationPage({ pkg, onClose, onNext }) {
           </div>
         </div>
 
-        <div className="nav-proof">
-          <span>Bukti pengiriman</span>
-          <ProofPhotoButton packageId={pkg.id} compact />
-        </div>
+        {!destinationOnly ? (
+          <div className="nav-proof">
+            <span>Bukti pengiriman</span>
+            <ProofPhotoButton packageId={pkg.id} compact />
+          </div>
+        ) : null}
 
         {offlineMode ? (
           <p className="nav-warning">
@@ -426,6 +429,17 @@ export default function NavigationPage({ pkg, onClose, onNext }) {
               ? 'Mode offline: memakai rute terakhir yang tersimpan. Periksa kondisi jalan.'
               : 'Mode offline: arah garis lurus ke tujuan. Sambungkan internet untuk rute jalan.'}
           </p>
+        ) : null}
+        {routeError || offlineMode ? (
+          <a
+            className="btn btn--ghost btn--sm nav-backup-link"
+            href={googleMapsNavigateUrl(pkg)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="map" size={15} />
+            Google Maps (cadangan)
+          </a>
         ) : null}
         {routeError && route ? (
           <p className="nav-warning">Gagal menghitung ulang rute: {routeError}</p>
@@ -449,20 +463,22 @@ export default function NavigationPage({ pkg, onClose, onNext }) {
             <button
               type="button"
               className="btn btn--accent btn--sm"
-              onClick={handleComplete}
+              onClick={destinationOnly ? onClose : handleComplete}
             >
               <Icon name="check" size={16} strokeWidth={2.4} />
-              Tandai terkirim
+              {destinationOnly ? 'Selesai' : 'Tandai terkirim'}
             </button>
           ) : null}
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={handleOpenFail}
-          >
-            <Icon name="alert" size={16} />
-            Gagal antar
-          </button>
+          {!destinationOnly ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={handleOpenFail}
+            >
+              <Icon name="alert" size={16} />
+              Gagal antar
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn btn--ghost btn--sm"

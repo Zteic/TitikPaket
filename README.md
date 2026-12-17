@@ -2,7 +2,9 @@
 
 Aplikasi PWA offline untuk kurir paket: tandai lokasi penerima di peta
 OpenStreetMap, susun daftar pengantaran harian dan rute terdekat, navigasi
-dengan petunjuk suara, catat status dan foto bukti, serta kelola nominal COD
+utama di dalam aplikasi dengan petunjuk suara (Google Maps hanya cadangan
+kecil; navigasi internal butuh internet untuk peta dan rute jalan dan tidak
+menampilkan kemacetan langsung), catat status dan foto bukti, serta kelola nominal COD
 per paket (total terkumpul dan belum ditagih tampil di daftar paket).
 
 ## Menjalankan
