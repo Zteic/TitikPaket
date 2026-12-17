@@ -90,6 +90,9 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
         note: item.note,
         lat: item.lat,
         lng: item.lng,
+        rating: item.rating,
+        ratingTags: item.ratingTags,
+        ratedAt: item.ratedAt,
       })
       if (recipient) {
         createdRecipients.set(item.key, recipient)

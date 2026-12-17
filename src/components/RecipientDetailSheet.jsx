@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
 import StatusBadge from './StatusBadge'
+import RatingControl from './RatingControl'
 import { STATUS, STATUS_ORDER } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import { loadRecipientPhoto } from '../lib/proofs'
@@ -19,6 +20,7 @@ export default function RecipientDetailSheet({
   onCancelDelivery,
   onShowOnMap,
   onOpenOrder,
+  onRate,
   myPos,
 }) {
   const [historyStatus, setHistoryStatus] = useState('all')
@@ -134,6 +136,8 @@ export default function RecipientDetailSheet({
             <span className="stat-label">terkirim</span>
           </div>
         </div>
+
+        <RatingControl recipient={recipient} onRate={onRate} />
 
         <div className="detail-actions">
           <a

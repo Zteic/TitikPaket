@@ -1,5 +1,5 @@
 export const APP_NAME = 'KurirPin'
-export const APP_VERSION = '0.5.0'
+export const APP_VERSION = '0.6.0'
 export const STORAGE_KEY = 'kurirpin.packages.v1'
 export const RECIPIENTS_KEY = 'kurirpin.recipients.v1'
 export const RECIPIENTS_MIGRATION_KEY = 'kurirpin.recipients.migrated.v1'
@@ -69,6 +69,68 @@ export const STATUS = {
     ink: '#6d28d9',
   },
 }
+
+// Penilaian penerima murni manual oleh kurir yang mengantar; tidak pernah
+// dihitung otomatis dari data order. Warna card mengikuti rating ini.
+export const RECIPIENT_RATING_ORDER = ['lancar', 'oke', 'bermasalah']
+
+export const RECIPIENT_RATINGS = {
+  lancar: {
+    key: 'lancar',
+    label: 'Lancar',
+    hint: 'Sering memesan, mudah ditemui, sikap baik, COD siap',
+    color: '#10b981',
+    tint: 'rgba(16, 185, 129, 0.07)',
+    badgeBg: '#d1fae5',
+    ink: '#047857',
+    icon: 'check',
+  },
+  oke: {
+    key: 'oke',
+    label: 'Oke',
+    hint: 'Kadang ada kendala, tapi masih wajar',
+    color: '#f97316',
+    tint: 'rgba(249, 115, 22, 0.07)',
+    badgeBg: '#ffedd5',
+    ink: '#c2410c',
+    icon: 'minus',
+  },
+  bermasalah: {
+    key: 'bermasalah',
+    label: 'Bermasalah',
+    hint: 'Sering tidak ada orang, sulit dihubungi, menolak paket/COD',
+    color: '#ef4444',
+    tint: 'rgba(239, 68, 68, 0.07)',
+    badgeBg: '#fee2e2',
+    ink: '#b91c1c',
+    icon: 'alert',
+  },
+}
+
+export const UNRATED_META = {
+  key: 'belum',
+  label: 'Belum dinilai',
+  hint: 'Kurir belum memberi penilaian',
+  color: '#94a3b8',
+  tint: 'transparent',
+  badgeBg: '#e2e8f0',
+  ink: '#475569',
+  icon: 'minus',
+}
+
+export function ratingMeta(rating) {
+  return RECIPIENT_RATINGS[rating] || UNRATED_META
+}
+
+export const RATING_TAGS = [
+  { key: 'ramah', label: 'Ramah' },
+  { key: 'mudah-ditemui', label: 'Mudah ditemui' },
+  { key: 'sering-tidak-di-rumah', label: 'Sering tidak di rumah' },
+  { key: 'sulit-dihubungi', label: 'Sulit dihubungi' },
+  { key: 'cod-tidak-siap', label: 'COD tidak siap' },
+  { key: 'alamat-sulit', label: 'Alamat sulit' },
+  { key: 'minta-titip', label: 'Minta titip' },
+]
 
 export const TABS = [
   { key: 'map', label: 'Peta' },

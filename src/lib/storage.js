@@ -2,6 +2,8 @@ import {
   BACKUP_LAST_KEY,
   BACKUP_REMIND_KEY,
   GUIDE_SEEN_KEY,
+  RATING_TAGS,
+  RECIPIENT_RATINGS,
   RECIPIENTS_KEY,
   RECIPIENTS_MIGRATION_KEY,
   SETTINGS_KEY,
@@ -95,11 +97,25 @@ export function normalizePackage(input) {
   }
 }
 
+const RATING_TAG_KEYS = new Set(RATING_TAGS.map((tag) => tag.key))
+
+export function normalizeRating(value) {
+  return RECIPIENT_RATINGS[value] ? value : null
+}
+
+export function normalizeRatingTags(value) {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.filter((tag) => RATING_TAG_KEYS.has(tag)))]
+}
+
 export function normalizeRecipient(input) {
   const lat = Number(input?.lat)
   const lng = Number(input?.lng)
   if (!validCoordinates(lat, lng)) return null
   const created = Number(input?.createdAt) || Date.now()
+  // Rating manual kurir; data lama tanpa field ini aman jadi belum dinilai.
+  const rating = normalizeRating(input?.rating)
+  const ratedAtRaw = Number(input?.ratedAt)
   return {
     id: input?.id ? String(input.id) : createId(),
     name: String(input?.name || 'Tanpa nama').trim(),
@@ -108,6 +124,10 @@ export function normalizeRecipient(input) {
     note: String(input?.note || '').trim(),
     lat,
     lng,
+    rating,
+    ratingTags: normalizeRatingTags(input?.ratingTags),
+    ratedAt:
+      rating && Number.isFinite(ratedAtRaw) && ratedAtRaw > 0 ? ratedAtRaw : null,
     createdAt: created,
     updatedAt: Number(input?.updatedAt) || created,
   }

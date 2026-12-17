@@ -1,5 +1,7 @@
 import Icon from './Icon'
 import StatusBadge from './StatusBadge'
+import { RatingBadge } from './RatingControl'
+import { ratingMeta } from '../lib/constants'
 import { formatScheduleDate } from '../lib/schedule'
 
 export default function RecipientCard({
@@ -19,9 +21,12 @@ export default function RecipientCard({
     }
   }
 
+  const meta = ratingMeta(recipient.rating)
+
   return (
     <article
-      className={`pkg-card rcp-card ${selected ? 'is-selected' : ''}`}
+      className={`pkg-card rcp-card rcp-card--${meta.key} ${selected ? 'is-selected' : ''}`}
+      aria-label={`${recipient.name}, penilaian kurir ${meta.label}`}
       role="button"
       tabIndex={0}
       onClick={() => onOpen(recipient)}
@@ -42,6 +47,7 @@ export default function RecipientCard({
         <div className="rcp-info">
           <div className="rcp-title">
             <h3>{recipient.name}</h3>
+            <RatingBadge rating={recipient.rating} />
             {todayOrder ? <StatusBadge status={todayOrder.status} short /> : null}
           </div>
           <span className="pkg-phone">{recipient.phone || 'Tanpa nomor telepon'}</span>
