@@ -78,9 +78,10 @@ function backupStatus(lastExportedAt) {
 
 export default function DashboardPage({
   onOpenLabelScan,
+  onAddManual,
+  onOpenGuide,
   onOpenDate,
   onOpenRoute,
-  onOpenTab,
   onOpenDetail,
   onStartNavigation,
 }) {
@@ -252,30 +253,32 @@ export default function DashboardPage({
         ) : null}
       </section>
 
+      {settings.startPoint ? (
+        <p className="scope-note start-point-note" role="status">
+          Titik awal tersimpan ({settings.startPoint.label}) mengalahkan
+          lokasi sekarang: paket berikutnya dan urutan rute dihitung dari
+          titik awal itu, bukan dari GPS Anda saat ini. Di Rute hari ini ada
+          tombol Pakai lokasi sekarang bila Anda sudah berangkat dari tempat
+          lain.
+        </p>
+      ) : null}
+
       <section className="dash-quick" aria-label="Akses cepat">
         <button type="button" className="btn btn--accent" onClick={onOpenLabelScan}>
           <Icon name="camera" size={16} />
           Foto resi
         </button>
+        <button type="button" className="btn btn--dark" onClick={onAddManual}>
+          <Icon name="plus" size={16} strokeWidth={2.4} />
+          Tambah paket manual
+        </button>
         <button type="button" className="btn btn--ghost" onClick={onOpenRoute}>
           <Icon name="route" size={16} />
           Rute hari ini
         </button>
-        <button
-          type="button"
-          className="btn btn--ghost"
-          onClick={() => onOpenTab?.('map')}
-        >
-          <Icon name="pin" size={16} />
-          Peta
-        </button>
-        <button
-          type="button"
-          className="btn btn--ghost"
-          onClick={() => onOpenTab?.('packages')}
-        >
-          <Icon name="package" size={16} />
-          Paket
+        <button type="button" className="btn btn--ghost" onClick={onOpenGuide}>
+          <Icon name="message" size={16} />
+          Panduan dan bantuan
         </button>
       </section>
 

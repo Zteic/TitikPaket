@@ -3,7 +3,9 @@ import Sheet from './Sheet'
 import Icon from './Icon'
 import StatusBadge from './StatusBadge'
 import { RatingBadge, RatingSummary } from './RatingControl'
-import { STATUS, STATUS_ORDER } from '../lib/constants'
+import { FAILURE_REASONS, STATUS, STATUS_ORDER } from '../lib/constants'
+import ConfirmDialog from './ConfirmDialog'
+import { phoneIssue } from '../lib/uxRilis2'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import RecipientPhotoField from './RecipientPhotoField'
 import { aggregateRating, ratingTagLabels } from '../lib/rating'
@@ -37,9 +39,14 @@ export default function RecipientDetailSheet({
   onOpenOrder,
   onStartNavigation,
   onUpdate,
+  onStatusChange,
+  initialHistoryOpen = false,
   myPos,
 }) {
-  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(initialHistoryOpen)
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
+  const [failPkgId, setFailPkgId] = useState(null)
+  const [failReason, setFailReason] = useState('')
   const [historyStatus, setHistoryStatus] = useState('all')
   const [historyDate, setHistoryDate] = useState('')
   const { notify } = useToast()
@@ -193,7 +200,7 @@ export default function RecipientDetailSheet({
                         key={pkg.id}
                         type="button"
                         className="history-item history-item--rich"
-                        onClick={() => onOpenOrder(pkg)}
+                        onClick={() => onOpenOrder(pkg, { fromHistory: true })}
                       >
                         <span className="history-date">
                           <Icon name="calendar" size={14} />
@@ -279,9 +286,22 @@ export default function RecipientDetailSheet({
           key={recipient.id}
           recipientId={recipient.id}
           immediate
-          editable={!delivery && allowHistory}
-          hideWhenEmpty={delivery || !allowHistory}
+          editable
+          hideWhenEmpty={false}
         />
+        {delivery ? (
+          <p className="field-hint">
+            Sheet antar fokus untuk pengantaran hari ini. Foto patokan bisa
+            ditambah di sini dan langsung tersimpan. Riwayat pesanan hanya
+            bisa dibuka dari tab Penerima.
+          </p>
+        ) : !allowHistory ? (
+          <p className="field-hint">
+            Foto patokan bisa ditambah atau diubah di sini dan langsung
+            tersimpan. Riwayat pesanan hanya bisa dibuka bila data penerima
+            dibuka dari tab Penerima.
+          </p>
+        ) : null}
 
         {recipient.address ? (
           <div className="detail-row">
@@ -297,35 +317,96 @@ export default function RecipientDetailSheet({
           </div>
         ) : null}
 
-        {!delivery ? (
-          <div className="detail-row">
-            <Icon name="pin" size={17} />
-            <p className="mono">
-              {recipient.lat.toFixed(6)}, {recipient.lng.toFixed(6)}
-            </p>
-          </div>
-        ) : null}
+        <div className="detail-row">
+          <Icon name="pin" size={17} />
+          <p>
+            Pin penerima tersimpan
+            {recipient.address ? ` di ${recipient.address}` : ''}.
+            <button
+              type="button"
+              className="link-btn detail-link"
+              onClick={() => onShowOnMap(recipient)}
+            >
+              Lihat pin di peta
+            </button>
+          </p>
+        </div>
 
         {delivery ? (
           todayOrders.length ? (
             <div className="delivery-orders">
               <span className="field-label">Paket hari ini</span>
               {todayOrders.map((pkg) => (
-                <button
-                  key={pkg.id}
-                  type="button"
-                  className="history-item history-item--rich"
-                  onClick={() => onOpenOrder(pkg)}
-                >
-                  <span className="history-main history-main--rich">
-                    {pkg.quantity} paket
-                    {pkg.codAmount > 0
-                      ? ` • COD ${formatRupiah(pkg.codAmount)}, tagih saat diterima`
-                      : ''}
-                    {pkg.note ? ` • ${pkg.note}` : ''}
-                  </span>
-                  <StatusBadge status={pkg.status} short />
-                </button>
+                <div key={pkg.id} className="delivery-order">
+                  <button
+                    type="button"
+                    className="history-item history-item--rich"
+                    onClick={() => onOpenOrder(pkg, { fromDelivery: true })}
+                  >
+                    <span className="history-main history-main--rich">
+                      {pkg.quantity} paket
+                      {pkg.trackingNumber ? ` • Resi ${pkg.trackingNumber}` : ''}
+                      {pkg.codAmount > 0
+                        ? ` • COD ${formatRupiah(pkg.codAmount)}, tagih saat diterima`
+                        : ''}
+                      {pkg.note ? ` • ${pkg.note}` : ''}
+                      <span className="history-attempts">
+                        Ketuk untuk detail paket, lalu kembali ke sheet antar ini.
+                      </span>
+                    </span>
+                    <StatusBadge status={pkg.status} short />
+                  </button>
+                  <div className="btn-row delivery-order-actions">
+                    <button
+                      type="button"
+                      className="btn btn--accent btn--sm"
+                      onClick={() => onStatusChange?.(pkg.id, 'delivered')}
+                    >
+                      <Icon name="check" size={15} strokeWidth={2.4} />
+                      Tandai terkirim
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--danger-ghost btn--sm"
+                      onClick={() => {
+                        setFailPkgId(failPkgId === pkg.id ? null : pkg.id)
+                        setFailReason('')
+                      }}
+                    >
+                      <Icon name="alert" size={15} />
+                      Gagal antar
+                    </button>
+                  </div>
+                  {failPkgId === pkg.id ? (
+                    <div className="fail-panel">
+                      <span className="field-label">Pilih alasan gagal antar</span>
+                      <div className="reason-grid">
+                        {FAILURE_REASONS.map((reason) => (
+                          <button
+                            key={reason}
+                            type="button"
+                            className={`btn btn--sm ${failReason === reason ? 'btn--accent' : 'btn--ghost'}`}
+                            aria-pressed={failReason === reason}
+                            onClick={() => setFailReason(reason)}
+                          >
+                            {reason}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--danger-ghost btn--sm"
+                        disabled={!failReason}
+                        onClick={() => {
+                          onStatusChange?.(pkg.id, 'failed', failReason)
+                          setFailPkgId(null)
+                        }}
+                      >
+                        Tandai gagal antar
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               ))}
             </div>
           ) : (
@@ -397,7 +478,7 @@ export default function RecipientDetailSheet({
           </>
         )}
 
-        <div className="detail-actions">
+        <div className="detail-actions sticky-actions">
           <button
             type="button"
             className="btn btn--accent"
@@ -412,10 +493,10 @@ export default function RecipientDetailSheet({
             <button
               type="button"
               className="btn btn--danger-ghost"
-              onClick={() => onCancelDelivery(todayOrder)}
+              onClick={() => setRemoveConfirmOpen(true)}
             >
               <Icon name="close" size={17} strokeWidth={2.4} />
-              Batal kirim
+              Hapus dari daftar hari ini
             </button>
           ) : (
             <button
@@ -425,7 +506,7 @@ export default function RecipientDetailSheet({
               disabled={Boolean(todayOrder)}
             >
               <Icon name={todayOrder ? 'check' : 'plus'} size={17} strokeWidth={2.4} />
-              {todayOrder ? 'Sudah diantar hari ini' : 'Antar paket'}
+              {todayOrder ? 'Sudah masuk daftar hari ini' : 'Masukkan ke daftar antar hari ini'}
             </button>
           )}
         </div>
@@ -469,9 +550,15 @@ export default function RecipientDetailSheet({
           </a>
         </div>
 
+{phoneIssue(recipient.phone, tel, wa) ? (
+          <p className="field-hint phone-issue" role="status">
+            {phoneIssue(recipient.phone, tel, wa)}
+          </p>
+        ) : null}
+
         {!delivery ? (
           <div className="detail-footer">
-            <button type="button" className="btn btn--ghost" onClick={onShowOnMap}>
+            <button type="button" className="btn btn--ghost" onClick={() => onShowOnMap(recipient)}>
               <Icon name="map" size={17} />
               Lihat di peta
             </button>
@@ -506,6 +593,23 @@ export default function RecipientDetailSheet({
           </div>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={removeConfirmOpen}
+        title="Hapus dari daftar hari ini?"
+        message={
+          todayOrder
+            ? `Paket ${recipient.name} hari ini akan dihapus dari daftar antar. Data penerima, pin, foto, dan riwayat lama tetap tersimpan. Setelah dihapus masih ada tombol Urungkan.`
+            : ''
+        }
+        primaryLabel="Tetap di daftar hari ini"
+        onPrimary={() => setRemoveConfirmOpen(false)}
+        secondaryLabel="Hapus dari daftar hari ini"
+        secondaryDanger
+        onSecondary={() => {
+          setRemoveConfirmOpen(false)
+          if (todayOrder) onCancelDelivery(todayOrder)
+        }}
+      />
     </Sheet>
   )
 }

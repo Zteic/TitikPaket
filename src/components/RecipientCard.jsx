@@ -18,7 +18,8 @@ export default function RecipientCard({
     if (event.target !== event.currentTarget) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      onOpen(recipient)
+      if (selectable) onToggleSelect(recipient.id)
+      else onOpen(recipient)
     }
   }
 
@@ -27,10 +28,11 @@ export default function RecipientCard({
   return (
     <article
       className={`pkg-card rcp-card rcp-card--${meta.key} ${selected ? 'is-selected' : ''}`}
-      aria-label={`${recipient.name}, penilaian kurir ${meta.label}`}
+      aria-label={selectable ? `${selected ? 'Batalkan pilihan' : 'Pilih'} ${recipient.name}` : `${recipient.name}, penilaian kurir ${meta.label}`}
+      aria-pressed={selectable ? selected : undefined}
       role="button"
       tabIndex={0}
-      onClick={() => onOpen(recipient)}
+      onClick={() => (selectable ? onToggleSelect(recipient.id) : onOpen(recipient))}
       onKeyDown={handleKeyDown}
     >
       <div className="rcp-top">

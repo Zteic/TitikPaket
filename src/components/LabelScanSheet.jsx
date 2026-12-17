@@ -5,7 +5,8 @@ import MapView from './MapView'
 import FormWarnings from './FormWarnings'
 import QuantityInput from './QuantityInput'
 import { geocodeAddress, recognizePackageLabel } from '../lib/labelOcr'
-import { todayKey } from '../lib/schedule'
+import { formatScheduleDate, todayKey } from '../lib/schedule'
+import { findDuplicateTracking } from '../lib/uxRilis2'
 import { formatCoordinate, formatRupiah } from '../lib/utils'
 import { DiscardConfirm, ConfirmDialog } from './ConfirmDialog'
 import { recipientKey } from '../lib/recipient'
@@ -26,9 +27,11 @@ const EMPTY_FORM = {
 export default function LabelScanSheet({
   open,
   recipients = [],
+  packages = [],
   myPos,
   onClose,
   onSave,
+  onViewPackage,
 }) {
   const cameraRef = useRef(null)
   const galleryRef = useRef(null)
@@ -48,6 +51,7 @@ export default function LabelScanSheet({
   const [discardOpen, setDiscardOpen] = useState(false)
   const [rescanOpen, setRescanOpen] = useState(false)
   const [overwritePreview, setOverwritePreview] = useState(null)
+  const [savedInfo, setSavedInfo] = useState(null)
   const [ocrDownloaded, setOcrDownloaded] = useState(
     () =>
       typeof localStorage !== 'undefined' &&
@@ -94,6 +98,7 @@ export default function LabelScanSheet({
     setGeoResults([])
     setExistingId(null)
     setError('')
+    setSavedInfo(null)
     setStage('pick')
   }
 
@@ -159,7 +164,7 @@ export default function LabelScanSheet({
     setPinConfirmed(false)
   }
 
-  const useExisting = (existing) => {
+  const applyExisting = (existing) => {
     setExistingId(existing.id)
     setForm((prev) => ({
       ...prev,
@@ -211,8 +216,11 @@ export default function LabelScanSheet({
   const finishSave = (data, updateRecipient) => {
     const saved = onSave?.(data, { updateRecipient })
     if (saved === false) return
+    setSavedInfo({ ...data, packageId: saved?.id || null })
     setStage('saved')
   }
+
+  const duplicateTracking = findDuplicateTracking(packages, form.trackingNumber)
 
   const ocrMark = (key) =>
     ocrFields.has(key) ? <span className="ocr-mark">dari foto</span> : null
@@ -264,10 +272,27 @@ export default function LabelScanSheet({
               <Icon name="image" size={18} />
               Pilih foto dari galeri
             </button>
+<button
+              type="button"
+              className="btn btn--dark btn--block"
+              onClick={() => {
+                setForm({ ...EMPTY_FORM, deliveryDate: todayKey() })
+                setOcrFields(new Set())
+                setPoint(null)
+                setPinConfirmed(false)
+                setExistingId(null)
+                setError('')
+                setStage('review')
+              }}
+            >
+              <Icon name="edit" size={18} />
+              Isi manual tanpa foto
+            </button>
             <p className="field-hint">
               Arahkan kamera lurus ke label, pastikan nama penerima, alamat,
               dan nomor resi terbaca. Nomor tersamar pada label tidak akan
-              diisi sebagai nomor HP.
+              diisi sebagai nomor HP. Tanpa foto, isi form yang sama secara
+              manual dan tentukan pinnya.
             </p>
           </div>
         ) : null}
@@ -296,9 +321,41 @@ export default function LabelScanSheet({
 
         {stage === 'review' ? (
           <form className="form" onSubmit={handleSave}>
-            {preview ? (
+{preview ? (
               <img className="label-preview" src={preview} alt="Foto resi" />
-            ) : null}
+            ) : (
+              <p className="field-hint">
+                Isi manual tanpa foto. Pin wajib ditentukan dan dikonfirmasi
+                sebelum simpan.
+              </p>
+            )}
+
+            <label className="field">
+              <span>Penerima</span>
+              <select
+                value={existingId || ''}
+                onChange={(event) => {
+                  const existing = recipients.find(
+                    (item) => item.id === event.target.value,
+                  )
+                  if (existing) applyExisting(existing)
+                  else setExistingId(null)
+                }}
+              >
+                <option value="">Penerima baru</option>
+                {recipients.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                    {item.phone ? ` (${item.phone})` : ''}
+                    {item.archivedAt ? ' (arsip)' : ''}
+                  </option>
+                ))}
+              </select>
+              <span className="field-hint">
+                Pilih penerima lama untuk memakai data dan pinnya. Pin tetap
+                wajib diperiksa dan dikonfirmasi.
+              </span>
+            </label>
 
             <label className="field">
               <span>Nama penerima * {ocrMark('name')}</span>
@@ -315,7 +372,7 @@ export default function LabelScanSheet({
               recipients={recipients}
               phone={form.phone}
               excludeId={existingId}
-              onUseExisting={useExisting}
+              onUseExisting={applyExisting}
             />
 
             <label className="field">
@@ -358,6 +415,13 @@ export default function LabelScanSheet({
                   placeholder="cth. JP4429306655"
                   autoComplete="off"
                 />
+                {duplicateTracking ? (
+                  <span className="field-hint duplicate-warning" role="alert">
+                    Nomor resi ini sudah dipakai paket {duplicateTracking.name}{' '}
+                    ({formatScheduleDate(duplicateTracking.deliveryDate)}).
+                    Periksa agar paket dan COD tidak dobel.
+                  </span>
+                ) : null}
               </label>
               <label className="field">
                 <span>Nominal COD (Rp) {ocrMark('codAmount')}</span>
@@ -422,6 +486,11 @@ export default function LabelScanSheet({
                 Alamat teks hanya memberi usulan titik. Geser pin atau tap
                 peta, lalu konfirmasi titiknya sebelum simpan.
               </p>
+              <small className="field-hint">
+                Sebelum mencari: tombol ini mengirim teks alamat ke
+                OpenStreetMap untuk usulan titik. Foto resi tetap hanya
+                dibaca di perangkat ini dan tidak dikirim.
+              </small>
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
@@ -431,10 +500,6 @@ export default function LabelScanSheet({
                 <Icon name="search" size={16} />
                 {geoBusy ? 'Mencari titik...' : 'Cari titik dari alamat'}
               </button>
-              <small className="field-hint">
-                Mencari titik mengirim teks alamat ke OpenStreetMap. Foto
-                resi tetap hanya dibaca di perangkat ini.
-              </small>
               {geoResults.length ? (
                 <div className="label-geo-results">
                   {geoResults.map((result, index) => (
@@ -525,7 +590,35 @@ export default function LabelScanSheet({
 
         {stage === 'saved' ? (
           <div className="label-saved">
-            <p>Paket dari foto resi tersimpan.</p>
+            <p>
+              Paket tersimpan untuk{' '}
+              <strong>{savedInfo?.name || form.name}</strong>, jadwal{' '}
+              <strong>
+                {formatScheduleDate(savedInfo?.deliveryDate || form.deliveryDate)}
+              </strong>
+              {savedInfo?.quantity ? `, ${savedInfo.quantity} paket` : ''}
+              {savedInfo?.codAmount > 0
+                ? `, COD ${formatRupiah(savedInfo.codAmount)}`
+                : ', tanpa COD'}
+              {savedInfo?.trackingNumber
+                ? `, resi ${savedInfo.trackingNumber}`
+                : ''}
+              .
+            </p>
+            {savedInfo?.packageId && onViewPackage ? (
+              <button
+                type="button"
+                className="btn btn--dark btn--block"
+                onClick={() => {
+                  const id = savedInfo.packageId
+                  handleClose()
+                  onViewPackage(id)
+                }}
+              >
+                <Icon name="package" size={18} />
+                Lihat paket
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn btn--accent btn--block"

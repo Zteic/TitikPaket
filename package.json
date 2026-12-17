@@ -1,7 +1,7 @@
 {
   "name": "kurir",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "icons": "node scripts/gen-icons.mjs",
     "test:parser": "node scripts/check-label-parser.mjs",
-    "test:ux": "node scripts/check-ux-safety.mjs"
+    "test:ux": "node scripts/check-ux-safety.mjs",
+    "test:ux2": "node scripts/check-ux-rilis2.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

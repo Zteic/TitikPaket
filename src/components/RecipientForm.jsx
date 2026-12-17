@@ -5,9 +5,11 @@ import RecipientPhotoField from './RecipientPhotoField'
 import FormWarnings from './FormWarnings'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
-import { DiscardConfirm } from './ConfirmDialog'
+import { DiscardConfirm, ConfirmDialog } from './ConfirmDialog'
+import { recipientKey } from '../lib/recipient'
+import { isDirty, recipientChanges } from '../lib/uxSafety'
+import { gpsErrorMessage } from '../lib/uxRilis2'
 import { formatCoordinate } from '../lib/utils'
-import { isDirty } from '../lib/uxSafety'
 
 export default function RecipientForm({
   open,
@@ -30,6 +32,8 @@ export default function RecipientForm({
   const [photoChange, setPhotoChange] = useState(initial?.photoChange || null)
   const [error, setError] = useState('')
   const [discardOpen, setDiscardOpen] = useState(false)
+  const [overwritePreview, setOverwritePreview] = useState(null)
+  const isNew = !recipientId
 
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lng)
 
@@ -69,7 +73,7 @@ export default function RecipientForm({
       setLng(point.lng)
       notify('Titik GPS dipilih, tersimpan setelah menekan Simpan.')
     } catch (err) {
-      notify(err.message || 'Gagal mengambil lokasi.', 'error')
+      notify(gpsErrorMessage(err), 'error')
     }
   }
 
@@ -83,22 +87,46 @@ export default function RecipientForm({
       setError('Lokasi pin wajib diatur lewat GPS atau tap peta.')
       return
     }
-    onSubmit(
-      {
-        name: name.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
-        note: note.trim(),
-        lat,
-        lng,
-      },
-      photoChange,
-    )
+    const data = {
+      name: name.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      note: note.trim(),
+      lat,
+      lng,
+    }
+    if (isNew) {
+      const existing = recipients.find(
+        (item) => recipientKey(item) === recipientKey(data),
+      )
+      const changes = existing
+        ? recipientChanges(existing, data, {
+            photoAdditions: photoChange?.blobs?.length || 0,
+          })
+        : []
+      if (existing && changes.length) {
+        setOverwritePreview({ existing, changes, data })
+        return
+      }
+      onSubmit(data, photoChange, {
+        updateRecipient: true,
+        existingId: existing?.id || null,
+      })
+      return
+    }
+    onSubmit(data, photoChange)
   }
 
   return (
-    <Sheet open={open} title="Ubah data penerima" onClose={requestClose}>
+    <Sheet open={open} title={isNew ? 'Penerima baru' : 'Ubah data penerima'} onClose={requestClose}>
       <form className="form" onSubmit={handleSubmit}>
+        {isNew ? (
+          <p className="field-hint">
+            Simpan data dan pin penerima tanpa membuat paket. Paket bisa
+            ditambah nanti lewat Tambah paket manual, Foto resi, atau
+            Masukkan ke daftar antar hari ini.
+          </p>
+        ) : null}
         <label className="field">
           <span>Nama penerima *</span>
           <input
@@ -189,25 +217,27 @@ export default function RecipientForm({
             </button>
           </div>
           <small className="field-hint">
-            Titik baru tersimpan setelah menekan Simpan perubahan. Lokasi
+            Titik baru tersimpan setelah menekan Simpan. Pin wajib diatur. Lokasi
             ini otomatis dipakai saat penerima dipilih untuk antar.
           </small>
         </div>
 
-        <p className="field-hint">
-          Perubahan berlaku untuk pesanan baru. Paket lama tetap menyimpan data
-          saat pesanan dibuat.
-        </p>
+{!isNew ? (
+          <p className="field-hint">
+            Perubahan berlaku untuk pesanan baru. Paket lama tetap menyimpan
+            data saat pesanan dibuat.
+          </p>
+        ) : null}
 
         {error ? <p className="form-error">{error}</p> : null}
 
-        <div className="form-actions">
+        <div className="form-actions sticky-actions">
           <button type="button" className="btn btn--ghost" onClick={requestClose}>
             Batal
           </button>
           <button type="submit" className="btn btn--accent">
             <Icon name="check" size={17} strokeWidth={2.4} />
-            Simpan perubahan
+            {isNew ? 'Simpan penerima' : 'Simpan perubahan'}
           </button>
         </div>
       </form>
@@ -219,6 +249,48 @@ export default function RecipientForm({
           onClose()
         }}
       />
+      <ConfirmDialog
+        open={Boolean(overwritePreview)}
+        title="Penerima ini sudah tersimpan"
+        message={
+          overwritePreview
+            ? `Data ini cocok dengan penerima "${overwritePreview.existing.name}". Buka data lama saja tidak mengubah apa pun. Field kosong tidak menimpa data lama dan foto ditambahkan, bukan mengganti galeri.`
+            : ''
+        }
+        primaryLabel="Buka penerima lama saja"
+        onPrimary={() => {
+          const preview = overwritePreview
+          setOverwritePreview(null)
+          if (preview) {
+            onSubmit(preview.data, photoChange, {
+              updateRecipient: false,
+              existingId: preview.existing.id,
+            })
+          }
+        }}
+        secondaryLabel="Perbarui penerima lama"
+        onSecondary={() => {
+          const preview = overwritePreview
+          setOverwritePreview(null)
+          if (preview) {
+            onSubmit(preview.data, photoChange, {
+              updateRecipient: true,
+              existingId: preview.existing.id,
+            })
+          }
+        }}
+      >
+        {overwritePreview ? (
+          <ul className="change-list">
+            {overwritePreview.changes.map((change) => (
+              <li key={change.key}>
+                <strong>{change.label}:</strong> {change.from} menjadi{' '}
+                {change.to}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </ConfirmDialog>
     </Sheet>
   )
 }

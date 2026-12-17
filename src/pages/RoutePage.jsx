@@ -27,10 +27,11 @@ export default function RoutePage({
     return target && target.deliveryDate !== todayKey() ? 'all' : 'today'
   })
   const [highlightId, setHighlightId] = useState(focus?.id || null)
+  const [useCurrentLocation, setUseCurrentLocation] = useState(false)
   const stopRefs = useRef(new Map())
 
   const today = todayKey()
-  const origin = settings.startPoint || myPos || null
+  const origin = useCurrentLocation ? myPos : settings.startPoint || myPos || null
 
   const scopedPackages = useMemo(
     () =>
@@ -65,7 +66,8 @@ export default function RoutePage({
   const handleLocate = async () => {
     try {
       await locate()
-      notify('Rute disusun dari lokasi Anda.')
+      setUseCurrentLocation(true)
+      notify('Rute disusun dari lokasi Anda sekarang. Titik awal tersimpan tidak diubah.')
     } catch (error) {
       notify(error.message || 'Gagal mengambil lokasi.', 'error')
     }
@@ -129,7 +131,7 @@ export default function RoutePage({
           {origin ? (
             <>
               <strong>
-                {settings.startPoint ? settings.startPoint.label : 'Lokasi saya saat ini'}
+                {useCurrentLocation ? 'Lokasi saya sekarang' : settings.startPoint ? settings.startPoint.label : 'Lokasi saya saat ini'}
               </strong>
               <span className="mono">
                 {formatCoordinate(origin.lat)}, {formatCoordinate(origin.lng)}
@@ -139,6 +141,40 @@ export default function RoutePage({
             <strong>Belum ditentukan</strong>
           )}
         </div>
+      </div>
+
+{settings.startPoint && !useCurrentLocation ? (
+        <p className="scope-note start-point-note" role="status">
+          Titik awal tersimpan mengalahkan lokasi sekarang, jadi urutan rute
+          dihitung dari {settings.startPoint.label}, bukan dari GPS Anda saat
+          ini.
+        </p>
+      ) : null}
+      {useCurrentLocation ? (
+        <p className="scope-note start-point-note" role="status">
+          Rute sedang dihitung dari lokasi Anda sekarang. Titik awal
+          tersimpan tidak diubah.
+        </p>
+      ) : null}
+      <div className="btn-row">
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          onClick={handleLocate}
+          disabled={locating}
+        >
+          <Icon name="locate" size={16} />
+          {locating ? 'Mengambil lokasi...' : 'Pakai lokasi sekarang'}
+        </button>
+        {settings.startPoint && useCurrentLocation ? (
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => setUseCurrentLocation(false)}
+          >
+            Kembali ke titik awal tersimpan
+          </button>
+        ) : null}
       </div>
 
       <div className="chips scope-chips" role="tablist" aria-label="Cakupan rute">
@@ -315,7 +351,7 @@ export default function RoutePage({
         </div>
       )}
 
-      {origin && !settings.startPoint ? (
+{origin && !settings.startPoint && !useCurrentLocation ? (
         <p className="note">
           Titik awal dari lokasi saat ini. Simpan lokasi gudang di Pengaturan agar
           rute selalu konsisten.

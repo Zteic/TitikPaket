@@ -4718,3 +4718,88 @@ html[data-theme='dark'] .dash-next:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---------- UX rilis 0.14.0 ---------- */
+
+/* Tab nonaktif tetap terpasang agar pencarian dan filter bertahan. */
+.tab-hidden { display: none; }
+
+.header-btn--guide {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.scope-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 8px 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.scope-note .link-btn { font-weight: 700; }
+.scope-note--summary { margin: 0 0 8px; }
+.start-point-note {
+  padding: 10px 12px;
+  background: var(--surface-muted, rgba(148, 163, 184, 0.12));
+  border-radius: 10px;
+}
+
+.empty-actions { justify-content: center; margin-top: 12px; }
+.duplicate-warning { font-weight: 700; color: #b45309; }
+.phone-issue { margin-top: 8px; }
+
+/* Bar aksi lengket di sheet antar dan form panjang. */
+.sticky-actions {
+  position: sticky;
+  bottom: calc(-18px - env(safe-area-inset-bottom));
+  z-index: 5;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.delivery-order { display: grid; gap: 8px; margin-bottom: 10px; }
+.delivery-order-actions { flex-wrap: wrap; }
+.delivery-order-actions .btn { flex: 1; min-height: 44px; }
+
+.reason-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.reason-grid .btn { flex: 1 1 42%; min-height: 44px; }
+.reason-grid--large .btn { min-height: 52px; font-size: 0.9375rem; }
+
+.fail-panel { display: grid; gap: 6px; }
+.ensure-preview { max-height: 45dvh; overflow-y: auto; }
+.guide-actions { flex-wrap: wrap; margin-bottom: 8px; }
+.guide-actions .btn { flex: 1; min-height: 46px; }
+
+.map-gps-error {
+  position: absolute;
+  top: 64px;
+  right: 12px;
+  left: 12px;
+  z-index: 1250;
+  margin: 0;
+}
+
+.nav-bottom {
+  max-height: 64dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nav-meta { margin: 2px 0; font-size: 0.8125rem; color: var(--muted); }
+.nav-contact { flex-wrap: wrap; margin-top: 8px; }
+.nav-landmark .photo-gallery { flex-wrap: nowrap; overflow-x: auto; }
+.nav-landmark .photo-thumb,
+.nav-landmark .photo-add { flex: 0 0 auto; }
+.nav-gps-error { margin: 0; }

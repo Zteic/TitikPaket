@@ -12,6 +12,8 @@ import { attemptLabel } from '../lib/attempts'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { telLink, waLink, formatDate, formatRupiah } from '../lib/utils'
+import RecipientPhotoField from './RecipientPhotoField'
+import { phoneIssue } from '../lib/uxRilis2'
 
 export default function DetailSheet({
   pkg,
@@ -28,6 +30,8 @@ export default function DetailSheet({
   onStartNavigation,
   recipientAggregate,
   myPos,
+  onBack = null,
+  backLabel = '',
 }) {
   const { reschedulePackage, restorePackageSnapshot, packages } = usePackages()
   const { notify } = useToast()
@@ -35,9 +39,9 @@ export default function DetailSheet({
   if (!pkg) return null
   const distance = myPos ? distanceMeters(myPos, pkg) : null
   const active = isActiveDelivery(pkg)
-  const linked = Boolean(recipient)
-  const wa = linked ? null : waLink(pkg.phone)
-  const tel = linked ? null : telLink(pkg.phone)
+  const contactPhone = pkg.phone || recipient?.phone || ''
+  const wa = waLink(contactPhone)
+  const tel = telLink(contactPhone)
   const snapshotIndex = packages.findIndex((item) => item.id === pkg.id)
   const undoSnapshot = {
     label: 'Urungkan',
@@ -61,11 +65,16 @@ export default function DetailSheet({
   return (
     <Sheet open={open} title="Detail paket" onClose={onClose}>
       <div className="detail">
+        {onBack ? (
+          <button type="button" className="link-btn history-back" onClick={onBack}>
+            ← {backLabel || 'Kembali'}
+          </button>
+        ) : null}
         <div className="detail-head">
           <div>
             <h3>{pkg.name}</h3>
             <p className="detail-sub">
-              {pkg.phone || 'Tanpa nomor telepon'}
+              {contactPhone || 'Tanpa nomor telepon'}
               {distance !== null ? ` • ${formatDistance(distance)} dari lokasi Anda` : ''}
             </p>
           </div>
@@ -91,14 +100,25 @@ export default function DetailSheet({
           <p>{pkg.quantity} paket</p>
         </div>
 
-        {pkg.trackingNumber ? (
-          <div className="detail-row">
-            <Icon name="package" size={17} />
-            <p>
-              No. resi <strong>{pkg.trackingNumber}</strong>
-            </p>
-          </div>
-        ) : null}
+        <div className="detail-row">
+          <Icon name="package" size={17} />
+          <p>
+            {pkg.trackingNumber ? (
+              <>
+                No. resi <strong>{pkg.trackingNumber}</strong>
+              </>
+            ) : (
+              'No. resi belum diisi'
+            )}
+            <button
+              type="button"
+              className="link-btn detail-link"
+              onClick={() => onEdit(pkg)}
+            >
+              {pkg.trackingNumber ? 'Ubah nomor resi' : 'Isi nomor resi'}
+            </button>
+          </p>
+        </div>
 
         {pkg.codAmount > 0 ? (
           <div className="detail-row detail-row--cod">
@@ -139,10 +159,35 @@ export default function DetailSheet({
           </div>
         ) : null}
 
+{recipient ? (
+          <>
+            <RecipientPhotoField
+              key={recipient.id}
+              recipientId={recipient.id}
+              immediate
+              editable
+              hideWhenEmpty={false}
+            />
+            <p className="field-hint">
+              Foto patokan penerima. Riwayat pesanan hanya bisa dibuka dari
+              tab Penerima.
+            </p>
+          </>
+        ) : null}
+
         <div className="detail-row">
           <Icon name="pin" size={17} />
-          <p className="mono">
-            {pkg.lat.toFixed(6)}, {pkg.lng.toFixed(6)}
+          <p>
+            Pin tujuan tersimpan{pkg.address ? ` di ${pkg.address}` : ''}.
+            {onShowOnMap ? (
+              <button
+                type="button"
+                className="link-btn detail-link"
+                onClick={() => onShowOnMap(pkg)}
+              >
+                Lihat pin di peta
+              </button>
+            ) : null}
           </p>
         </div>
 
@@ -251,7 +296,7 @@ export default function DetailSheet({
           </div>
         ) : null}
 
-        {(active || !linked) ? (
+        {(active || tel || wa) ? (
           <div className="detail-actions">
             {active && onStartNavigation ? (
               <button
@@ -273,23 +318,25 @@ export default function DetailSheet({
                 Buka rute antar
               </button>
             ) : null}
-            {!linked ? (
-              <>
-                {tel ? (
-                  <a className="btn btn--ghost" href={tel}>
-                    <Icon name="phone" size={17} />
-                    Telepon
-                  </a>
-                ) : null}
-                {wa ? (
-                  <a className="btn btn--ghost" href={wa} target="_blank" rel="noreferrer">
-                    <Icon name="message" size={17} />
-                    WhatsApp
-                  </a>
-                ) : null}
-              </>
+{tel ? (
+              <a className="btn btn--ghost" href={tel}>
+                <Icon name="phone" size={17} />
+                Telepon
+              </a>
+            ) : null}
+            {wa ? (
+              <a className="btn btn--ghost" href={wa} target="_blank" rel="noreferrer">
+                <Icon name="message" size={17} />
+                WhatsApp
+              </a>
             ) : null}
           </div>
+        ) : null}
+
+{phoneIssue(contactPhone, tel, wa) ? (
+          <p className="field-hint phone-issue" role="status">
+            {phoneIssue(contactPhone, tel, wa)}
+          </p>
         ) : null}
 
         <div className="detail-actions detail-actions--backup">
@@ -306,7 +353,7 @@ export default function DetailSheet({
 
         <div className="detail-footer">
           {onShowOnMap ? (
-            <button type="button" className="btn btn--ghost" onClick={onShowOnMap}>
+            <button type="button" className="btn btn--ghost" onClick={() => onShowOnMap(pkg)}>
               <Icon name="map" size={17} />
               Lihat di peta
             </button>

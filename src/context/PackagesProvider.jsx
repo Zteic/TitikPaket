@@ -20,6 +20,7 @@ import { buildTodayDeliveries } from '../lib/deliveries'
 import { reschedulePatch, withAttempt } from '../lib/attempts'
 import { nowIso } from '../lib/utils'
 import { restoreSnapshotItem } from '../lib/uxSafety'
+import { gpsErrorMessage } from '../lib/uxRilis2'
 import PackagesContext from './packagesContext'
 
 export default function PackagesProvider({ children }) {
@@ -321,7 +322,7 @@ export default function PackagesProvider({ children }) {
         },
         (error) => {
           if (mounted.current) setLocating(false)
-          reject(new Error(error.message || 'Gagal mengambil lokasi.'))
+          reject(new Error(gpsErrorMessage(error)))
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
       )
