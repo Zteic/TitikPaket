@@ -181,19 +181,31 @@ export default function RoutePage({
 
           {route.stops.length > 0 ? (
             <>
-              <a
+              <button
+                type="button"
                 className="btn btn--accent btn--block"
+                onClick={() => onStartNavigation(route.stops[0].pkg)}
+              >
+                <Icon name="navigation" size={18} />
+                Mulai navigasi: {route.stops[0].pkg.name}
+              </button>
+              <p className="note">
+                Navigasi utama berjalan di dalam aplikasi, berurutan per stop.
+                Setelah satu paket selesai, aplikasi lanjut ke stop berikutnya.
+              </p>
+              <a
+                className="btn btn--ghost btn--sm"
                 href={fullRouteUrl}
                 target="_blank"
                 rel="noreferrer"
               >
-                <Icon name="navigation" size={18} />
-                Buka rute di Google Maps
+                <Icon name="map" size={15} />
+                Rute penuh Google Maps (cadangan)
               </a>
               {route.stops.length > 10 ? (
                 <p className="note">
-                  Google Maps hanya memuat 10 titik pertama. Sisanya dapat dibuka
-                  satu per satu dari daftar di bawah.
+                  Cadangan Google Maps hanya memuat 10 titik pertama. Navigasi
+                  internal tidak dibatasi jumlah stop.
                 </p>
               ) : null}
 
@@ -248,7 +260,7 @@ export default function RoutePage({
                           onClick={() => onStartNavigation(stop.pkg)}
                         >
                           <Icon name="navigation" size={15} />
-                          Mulai antar
+                          Mulai navigasi
                         </button>
                         <button
                           type="button"

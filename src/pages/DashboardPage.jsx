@@ -81,6 +81,7 @@ export default function DashboardPage({
   onOpenRoute,
   onOpenTab,
   onOpenDetail,
+  onStartNavigation,
 }) {
   const { packages, recipients, settings, myPos } = usePackages()
   const { notify } = useToast()
@@ -193,19 +194,29 @@ export default function DashboardPage({
         </div>
 
         {nextPackage ? (
-          <button
-            type="button"
-            className="dash-next"
-            onClick={() => onOpenDetail?.(nextPackage)}
-          >
-            <Icon name="navigation" size={18} />
-            <span className="dash-next-body">
-              <small>Berikutnya diantar</small>
-              <strong>{nextPackage.name}</strong>
-              {nextPackage.address ? <span>{nextPackage.address}</span> : null}
-            </span>
-            <Icon name="chevronRight" size={17} />
-          </button>
+          <>
+            <button
+              type="button"
+              className="dash-next"
+              onClick={() => onOpenDetail?.(nextPackage)}
+            >
+              <Icon name="navigation" size={18} />
+              <span className="dash-next-body">
+                <small>Berikutnya diantar</small>
+                <strong>{nextPackage.name}</strong>
+                {nextPackage.address ? <span>{nextPackage.address}</span> : null}
+              </span>
+              <Icon name="chevronRight" size={17} />
+            </button>
+            <button
+              type="button"
+              className="btn btn--accent btn--block dash-next-nav"
+              onClick={() => onStartNavigation?.(nextPackage)}
+            >
+              <Icon name="navigation" size={17} />
+              Mulai navigasi
+            </button>
+          </>
         ) : (
           <p className="dash-note" style={{ marginTop: 10 }}>
             {todayCounts.total
