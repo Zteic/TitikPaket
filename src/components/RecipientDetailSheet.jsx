@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
 import StatusBadge from './StatusBadge'
 import { RatingBadge, RatingSummary } from './RatingControl'
 import { STATUS, STATUS_ORDER } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
-import { loadRecipientPhoto } from '../lib/proofs'
+import RecipientPhotoField from './RecipientPhotoField'
 import { aggregateRating, ratingTagLabels } from '../lib/rating'
 import { formatScheduleDate, todayKey } from '../lib/schedule'
 import { formatDate, formatRupiah, telLink, waLink } from '../lib/utils'
@@ -13,11 +13,11 @@ import { PRIVATE_NOTE_MAX } from '../lib/storage'
 
 // Dua mode sheet penerima:
 // - mode "detail" (dari navbar Penerima / detail paket): informasi lengkap
-//   data penerima — statistik, agregat penilaian ringkas, catatan pribadi,
+//   data penerima: statistik, agregat penilaian ringkas, catatan pribadi,
 //   arsip/edit/hapus. Tombol Riwayat hanya tampil bila allowHistory
 //   (dibuka lewat navbar Penerima); jalur lain tidak bisa membuka riwayat.
 // - mode "delivery" (dari navbar Peta): hanya yang dibutuhkan saat
-//   mengantar — nama, badge agregat kecil, alamat/petunjuk, paket aktif
+//   mengantar: nama, badge agregat kecil, alamat/petunjuk, paket aktif
 //   hari ini, Telepon/WhatsApp/Navigasi, dan aksi antar. Tanpa riwayat,
 //   catatan pribadi, kontrol penilaian, arsip, edit, dan statistik lama.
 export default function RecipientDetailSheet({
@@ -39,27 +39,8 @@ export default function RecipientDetailSheet({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyStatus, setHistoryStatus] = useState('all')
   const [historyDate, setHistoryDate] = useState('')
-  const [photoUrl, setPhotoUrl] = useState('')
   const [privateNote, setPrivateNote] = useState(recipient?.privateNote || '')
   const [noteSaved, setNoteSaved] = useState(false)
-  const recipientId = recipient?.id
-
-  useEffect(() => {
-    let active = true
-    let objectUrl = ''
-    if (!recipientId) return () => {}
-    loadRecipientPhoto(recipientId)
-      .then((blob) => {
-        if (!active || !blob) return
-        objectUrl = URL.createObjectURL(blob)
-        setPhotoUrl(objectUrl)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [recipientId])
 
   if (!recipient) return null
 
@@ -255,13 +236,13 @@ export default function RecipientDetailSheet({
           </p>
         ) : null}
 
-        {photoUrl ? (
-          <img
-            className="recipient-photo"
-            src={photoUrl}
-            alt={`Foto rumah atau penerima ${recipient.name}`}
-          />
-        ) : null}
+        <RecipientPhotoField
+          key={recipient.id}
+          recipientId={recipient.id}
+          immediate
+          editable={!delivery && allowHistory}
+          hideWhenEmpty={delivery || !allowHistory}
+        />
 
         {recipient.address ? (
           <div className="detail-row">
@@ -300,7 +281,7 @@ export default function RecipientDetailSheet({
                   <span className="history-main history-main--rich">
                     {pkg.quantity} paket
                     {pkg.codAmount > 0
-                      ? ` • COD ${formatRupiah(pkg.codAmount)} — tagih saat diterima`
+                      ? ` • COD ${formatRupiah(pkg.codAmount)}, tagih saat diterima`
                       : ''}
                     {pkg.note ? ` • ${pkg.note}` : ''}
                   </span>

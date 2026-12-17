@@ -70,10 +70,10 @@ export default function DetailSheet({
             <p>
               COD <strong>{formatRupiah(pkg.codAmount)}</strong>
               {pkg.status === 'delivered'
-                ? ' — sudah terkumpul'
+                ? ', sudah terkumpul'
                 : active
-                  ? ' — tagih saat paket diterima'
-                  : ' — tidak terkumpul'}
+                  ? ', tagih saat paket diterima'
+                  : ', tidak terkumpul'}
             </p>
           </div>
         ) : null}

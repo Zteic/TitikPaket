@@ -291,3 +291,16 @@ export function buildDemoData(reference = new Date()) {
     packages,
   }
 }
+
+// Contoh foto patokan untuk data demo (SVG, tanpa file binary).
+export function buildDemoPhotoBlobs() {
+  const samples = [
+    { label: 'Rumah', color: '#2563eb' },
+    { label: 'Pagar', color: '#059669' },
+    { label: 'Patokan jalan', color: '#d97706' },
+  ]
+  return samples.map(({ label, color }) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="${color}"/><circle cx="400" cy="250" r="90" fill="rgba(255,255,255,0.85)"/><text x="400" y="450" font-family="sans-serif" font-size="54" font-weight="700" fill="#ffffff" text-anchor="middle">${label}</text></svg>`
+    return new Blob([svg], { type: 'image/svg+xml' })
+  })
+}

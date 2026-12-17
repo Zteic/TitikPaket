@@ -13,7 +13,7 @@ import { useToast } from './context/toastContext'
 import { STATUS } from './lib/constants'
 import { recipientKey } from './lib/recipient'
 import { aggregateRating } from './lib/rating'
-import { removeProof, removeRecipientPhoto, saveRecipientPhoto } from './lib/proofs'
+import { removeProof, removeRecipientPhoto, saveRecipientPhotos } from './lib/proofs'
 import { todayKey } from './lib/schedule'
 import {
   backupMeta,
@@ -260,8 +260,12 @@ export default function App() {
     const run = async () => {
       try {
         if (photoChange.type === 'set') {
-          await saveRecipientPhoto(recipientId, photoChange.blob)
-          notify('Foto penerima disimpan.')
+          await saveRecipientPhotos(recipientId, photoChange.blobs || [])
+          notify(
+            photoChange.blobs?.length
+              ? 'Foto penerima disimpan.'
+              : 'Foto penerima dihapus.',
+          )
         } else if (photoChange.type === 'remove') {
           await removeRecipientPhoto(recipientId)
           notify('Foto penerima dihapus.')

@@ -1,5 +1,5 @@
 export const APP_NAME = 'KurirPin'
-export const APP_VERSION = '0.8.0'
+export const APP_VERSION = '0.9.0'
 export const STORAGE_KEY = 'kurirpin.packages.v1'
 export const RECIPIENTS_KEY = 'kurirpin.recipients.v1'
 export const RECIPIENTS_MIGRATION_KEY = 'kurirpin.recipients.migrated.v1'
@@ -72,7 +72,7 @@ export const STATUS = {
 
 // Penilaian per pesanan oleh kurir yang mengantar (Lancar/Oke/Bermasalah).
 // Penilaian keseluruhan penerima adalah agregat 5 penilaian pesanan
-// terakhir — lihat aturan lengkap di lib/rating.js. Warna card mengikuti
+// terakhir. Lihat aturan lengkap di lib/rating.js. Warna card mengikuti
 // agregat itu, jadi satu pesanan bermasalah tidak langsung membuat merah.
 export const RECIPIENT_RATING_ORDER = ['lancar', 'oke', 'bermasalah']
 

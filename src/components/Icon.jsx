@@ -112,6 +112,14 @@ const PATHS = {
     </>
   ),
   chevronRight: <path d="m9 6 6 6-6 6" />,
+  chevronLeft: <path d="m15 6-6 6 6 6" />,
+  eyeOff: (
+    <>
+      <path d="m3 3 18 18" />
+      <path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9C3.6 8.6 2 12 2 12s3 7 10 7c1.5 0 2.9-.3 4.1-.8" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </>
+  ),
   chevronUp: <path d="m6 15 6-6 6 6" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
   refresh: (

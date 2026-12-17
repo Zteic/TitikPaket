@@ -93,7 +93,7 @@ export function aggregateRating(recipient, packages) {
       ratedOrders: 0,
       legacyOnly: true,
       topTags: ratingTagLabels(legacy.tags),
-      summary: 'Penilaian awal — nilai pesanan berikutnya untuk memperbarui',
+      summary: 'Penilaian awal. Nilai pesanan berikutnya untuk memperbarui',
     }
   }
 
@@ -135,7 +135,7 @@ export function aggregateRating(recipient, packages) {
   } else if (key === 'lancar') {
     summary = `${counts.lancar} dari ${total} penilaian terakhir lancar, tanpa bermasalah`
   } else if (counts.bermasalah === 1) {
-    summary = `1 dari ${total} penilaian terakhir bermasalah — belum cukup untuk merah`
+    summary = `1 dari ${total} penilaian terakhir bermasalah, belum cukup untuk merah`
   } else {
     summary = `Lancar ${counts.lancar} • Oke ${counts.oke} • Bermasalah ${counts.bermasalah} dari ${total} penilaian terakhir`
   }

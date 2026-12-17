@@ -5,6 +5,7 @@ import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { DEFAULT_CENTER } from '../lib/constants'
 import { isActiveDelivery, orderDeliveries } from '../lib/geo'
+import { filterPinsByMode, isTodayDelivery } from '../lib/pinFilter'
 import { todayKey } from '../lib/schedule'
 import { formatCoordinate } from '../lib/utils'
 
@@ -111,7 +112,9 @@ export default function MapPage({
         lat: recipient.lat,
         lng: recipient.lng,
         upcoming: Boolean(upcomingPkg),
+        todayActive: activeToday.length > 0,
         statusAll: allPkg?.status || 'saved',
+        statusToday: activeToday[0]?.status || 'saved',
         statusUpcoming: upcomingPkg?.status || 'saved',
         orderAll: order,
         orderUpcoming: order,
@@ -125,6 +128,7 @@ export default function MapPage({
       .map((pkg) => {
         const upcoming =
           isActiveDelivery(pkg) && pkg.deliveryDate >= today
+        const todayActive = isTodayDelivery(pkg, today)
         const order = orderMaps.byPackage.get(pkg.id) || null
         return {
           id: pkg.id,
@@ -132,7 +136,9 @@ export default function MapPage({
           lat: pkg.lat,
           lng: pkg.lng,
           upcoming,
+          todayActive,
           statusAll: pkg.status,
+          statusToday: pkg.status,
           statusUpcoming: pkg.status,
           orderAll: order,
           orderUpcoming: order,
@@ -142,23 +148,15 @@ export default function MapPage({
     return [...recipientPins, ...legacyPins]
   }, [packages, recipients, today, orderMaps])
 
-  const upcomingCount = useMemo(
-    () => pins.filter((pin) => pin.upcoming).length,
-    [pins],
+  const visiblePins = useMemo(
+    () =>
+      filterPinsByMode(pins, pinFilter).map((pin) => ({
+        ...pin,
+        status: pinFilter === 'today' ? pin.statusToday : pin.statusAll,
+        orderNumber: pin.orderAll,
+      })),
+    [pins, pinFilter],
   )
-
-  const visiblePins = useMemo(() => {
-    const source =
-      pinFilter === 'upcoming'
-        ? pins.filter((pin) => pin.upcoming)
-        : pins
-    return source.map((pin) => ({
-      ...pin,
-      status: pinFilter === 'upcoming' ? pin.statusUpcoming : pin.statusAll,
-      orderNumber:
-        pinFilter === 'upcoming' ? pin.orderUpcoming : pin.orderAll,
-    }))
-  }, [pins, pinFilter])
 
   const orderNumbers = useMemo(
     () =>
@@ -223,30 +221,36 @@ export default function MapPage({
       !pickingRecipient &&
       !draftPoint &&
       !crosshair ? (
-        <div className="map-filter" role="group" aria-label="Filter pin peta">
+        <div className="map-filter" role="group" aria-label="Mode tampil pin peta">
           <button
             type="button"
             className={`map-filter-btn ${pinFilter === 'all' ? 'is-active' : ''}`}
             onClick={() => setPinFilter('all')}
             aria-pressed={pinFilter === 'all'}
             aria-label="Tampilkan semua pin"
-            title="Semua pin"
+            title="Tampilkan semua pin"
           >
-            <Icon name="pin" size={17} />
-            <span>{pins.length}</span>
+            <Icon name="pin" size={18} />
           </button>
           <button
             type="button"
-            className={`map-filter-btn ${
-              pinFilter === 'upcoming' ? 'is-active' : ''
-            }`}
-            onClick={() => setPinFilter('upcoming')}
-            aria-pressed={pinFilter === 'upcoming'}
-            aria-label="Hanya tampilkan pin yang akan dikirim"
-            title="Akan dikirim"
+            className={`map-filter-btn ${pinFilter === 'today' ? 'is-active' : ''}`}
+            onClick={() => setPinFilter('today')}
+            aria-pressed={pinFilter === 'today'}
+            aria-label="Tampilkan pin yang diantar hari ini saja"
+            title="Pin antar hari ini saja"
           >
-            <Icon name="clock" size={17} />
-            <span>{upcomingCount}</span>
+            <Icon name="calendar" size={18} />
+          </button>
+          <button
+            type="button"
+            className={`map-filter-btn ${pinFilter === 'none' ? 'is-active' : ''}`}
+            onClick={() => setPinFilter('none')}
+            aria-pressed={pinFilter === 'none'}
+            aria-label="Hilangkan semua pin"
+            title="Hilangkan semua pin"
+          >
+            <Icon name="eyeOff" size={18} />
           </button>
         </div>
       ) : null}
@@ -272,6 +276,7 @@ export default function MapPage({
       ) : null}
 
       {visiblePins.length === 0 &&
+      pinFilter !== 'none' &&
       !movingId &&
       !pickingRecipient &&
       !draftPoint ? (
@@ -279,12 +284,12 @@ export default function MapPage({
           <Icon name="pin" size={18} />
           <div>
             <strong>
-              {pinFilter === 'upcoming' && pins.length > 0
-                ? 'Tidak ada pengantaran hari ini/seterusnya'
+              {pinFilter === 'today' && pins.length > 0
+                ? 'Tidak ada pengantaran hari ini'
                 : 'Belum ada pin tersimpan'}
             </strong>
             <span>
-              {pinFilter === 'upcoming' && pins.length > 0
+              {pinFilter === 'today' && pins.length > 0
                 ? 'Ketuk ikon pin di kiri atas untuk melihat semua pin tersimpan.'
                 : 'Tap peta untuk menandai lokasi penerima pertama.'}
             </span>

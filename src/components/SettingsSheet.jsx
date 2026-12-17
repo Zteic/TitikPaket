@@ -4,7 +4,8 @@ import Icon from './Icon'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { APP_VERSION } from '../lib/constants'
-import { buildDemoData } from '../lib/demoData'
+import { buildDemoData, buildDemoPhotoBlobs } from '../lib/demoData'
+import { saveRecipientPhotos } from '../lib/proofs'
 import { buildBackup, markBackupExported, parseBackup } from '../lib/storage'
 import { formatCoordinate } from '../lib/utils'
 
@@ -100,6 +101,11 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
         createdRecipients.set(item.key, recipient)
       }
     })
+
+    const firstRecipient = createdRecipients.values().next().value
+    if (firstRecipient) {
+      saveRecipientPhotos(firstRecipient.id, buildDemoPhotoBlobs()).catch(() => {})
+    }
 
     let createdPackages = 0
     demo.packages.forEach((item) => {
