@@ -8,6 +8,7 @@ import PackageForm from './components/PackageForm'
 import RecipientDetailSheet from './components/RecipientDetailSheet'
 import RecipientForm from './components/RecipientForm'
 import SettingsSheet from './components/SettingsSheet'
+import ConfirmDialog from './components/ConfirmDialog'
 import ToastHost from './components/ToastHost'
 import { usePackages } from './context/packagesContext'
 import { useToast } from './context/toastContext'
@@ -23,7 +24,9 @@ import {
   saveRecipientPhotos,
 } from './lib/proofs'
 import { mergePhotoGallery, mergeRecipientUpdate } from './lib/uxSafety'
-import { todayKey } from './lib/schedule'
+import { formatScheduleDate, todayKey } from './lib/schedule'
+import { buildEnsurePreview } from './lib/uxRilis2'
+import { formatRupiah } from './lib/utils'
 import {
   backupMeta,
   guideSeen,
@@ -84,6 +87,11 @@ export default function App() {
   const [labelScanOpen, setLabelScanOpen] = useState(false)
   const [moveReturn, setMoveReturn] = useState(null)
   const [focusTarget, setFocusTarget] = useState(null)
+  const [detailReturn, setDetailReturn] = useState(null)
+  const [recipientReturn, setRecipientReturn] = useState(null)
+  const [recipientHistoryInit, setRecipientHistoryInit] = useState(null)
+  const [ensurePreviewState, setEnsurePreviewState] = useState(null)
+  const [navReturn, setNavReturn] = useState(null)
   const migrationNotified = useRef(false)
 
   useEffect(() => {
@@ -119,13 +127,13 @@ export default function App() {
   const formInitial = useMemo(() => {
     if (!form) return null
     if (form.draftValues) return form.draftValues
-    if (form.mode === 'add') return form.draft
+    if (form.mode === 'add' || form.mode === 'manual') return form.draft
     return packages.find((pkg) => pkg.id === form.id) || null
   }, [form, packages])
 
   const formBaseline = useMemo(() => {
     if (!form) return null
-    if (form.mode === 'add') return form.draft
+    if (form.mode === 'add' || form.mode === 'manual') return form.draft
     return packages.find((pkg) => pkg.id === form.id) || null
   }, [form, packages])
 
@@ -182,6 +190,8 @@ export default function App() {
   }, [packages.length, recipients.length, navigationPkg, notify])
 
   const closeSheets = () => {
+    setDetailReturn(null)
+    setRecipientReturn(null)
     setDetailId(null)
     setForm(null)
     setRecipientDetailId(null)
@@ -221,12 +231,41 @@ export default function App() {
 
   const openAdd = (point) => {
     closeSheets()
-    setForm({ mode: 'add', draft: { lat: point.lat, lng: point.lng } })
+    setForm({ mode: 'add', draft: { lat: point.lat, lng: point.lng }, originTab: 'map' })
+  }
+
+  const openAddManual = () => {
+    closeSheets()
+    setTab('packages')
+    setRouteOpen(false)
+    setForm({
+      mode: 'manual',
+      draft: { deliveryDate: todayKey(), quantity: 1, status: 'pending' },
+      originTab: 'packages',
+    })
+  }
+
+  const openAddRecipient = () => {
+    closeSheets()
+    setTab('recipients')
+    setRouteOpen(false)
+    setRecipientForm({ id: null, data: {}, baseline: {}, originTab: 'recipients' })
   }
 
   const openEdit = (pkg) => {
+    const returnDetailId = detailId === pkg.id ? pkg.id : null
+    const savedDetailReturn = detailReturn
     closeSheets()
-    setForm({ mode: 'edit', id: pkg.id })
+    setDetailReturn(savedDetailReturn)
+    setForm({ mode: 'edit', id: pkg.id, returnDetailId, originTab: tab })
+  }
+
+  const closePackageForm = () => {
+    const returnDetailId = form?.returnDetailId
+    const originTab = form?.originTab
+    setForm(null)
+    if (originTab) setTab(originTab)
+    if (returnDetailId) setDetailId(returnDetailId)
   }
 
   const handleMapClick = ({ lat, lng }) => {
@@ -256,7 +295,7 @@ export default function App() {
       }
       setPickingRecipient(false)
       clearDraft()
-      setTab('recipients')
+      setTab(recipientForm.originTab || 'recipients')
       notify(message)
       return true
     }
@@ -270,7 +309,7 @@ export default function App() {
       setMoveReturn(null)
       setMovingId(null)
       clearDraft()
-      setTab('map')
+      setTab(moveReturn.originTab || 'map')
       notify(message)
       return true
     }
@@ -323,9 +362,104 @@ export default function App() {
 
   const handleSubmitPackage = async (data, photoChange, options = {}) => {
     if (!form) return
+    if (form.mode === 'manual') {
+      const key = recipientKey(data)
+      const existing =
+        recipients.find((item) => item.id === options.existingId) ||
+        recipients.find((item) => recipientKey(item) === key)
+      const existingIndex = existing
+        ? recipients.findIndex((item) => item.id === existing.id)
+        : -1
+      let recipientId = existing?.id || null
+      let createdRecipient = null
+      let previousPhotos = []
+      if (existing) {
+        try {
+          previousPhotos = await loadRecipientPhotos(existing.id)
+        } catch {
+          previousPhotos = []
+        }
+        if (options.updateRecipient === false) {
+          if (existing.archivedAt) {
+            updateRecipient(existing.id, { archivedAt: null })
+          }
+        } else {
+          updateRecipient(
+            existing.id,
+            mergeRecipientUpdate(existing, { ...data, note: existing.note }),
+          )
+        }
+      } else {
+        createdRecipient = addRecipient({
+          name: data.name,
+          phone: data.phone,
+          address: data.address,
+          note: '',
+          lat: data.lat,
+          lng: data.lng,
+          archivedAt: null,
+        })
+        recipientId = createdRecipient?.id || null
+      }
+      const photoResult = await applyPhotoAdditions(
+        recipientId,
+        photoChange?.blobs,
+      )
+      const createdPackage = addPackage({
+        name: data.name,
+        phone: data.phone,
+        address: data.address,
+        note: data.note,
+        status: 'pending',
+        lat: data.lat,
+        lng: data.lng,
+        recipientId,
+        deliveryDate: data.deliveryDate,
+        quantity: data.quantity,
+        codAmount: data.codAmount,
+        trackingNumber: data.trackingNumber,
+      })
+      setForm(null)
+      setTab('packages')
+      if (!createdPackage) {
+        notify('Paket manual gagal disimpan.', 'error')
+        return
+      }
+      setDetailId(createdPackage.id)
+      if (!photoResult.ok) {
+        notify(
+          'Paket tersimpan, tetapi foto gagal disimpan di perangkat. Penyimpanan mungkin penuh.',
+          'error',
+        )
+        return
+      }
+      notify(
+        existing?.archivedAt
+          ? `Paket ${data.name} tersimpan dan penerima dipulihkan dari arsip.`
+          : `Paket ${data.name} tersimpan untuk ${formatScheduleDate(data.deliveryDate)}${data.codAmount > 0 ? `, COD ${formatRupiah(data.codAmount)}` : ''}.`,
+        'default',
+        {
+          label: 'Urungkan',
+          onClick: () => {
+            removePackage(createdPackage.id)
+            setDetailId(null)
+            if (existing) {
+              restoreRecipientSnapshot(existing, existingIndex)
+              saveRecipientPhotos(existing.id, previousPhotos).catch(() => {})
+            } else if (createdRecipient) {
+              removeRecipient(createdRecipient.id)
+              removeRecipientPhoto(createdRecipient.id).catch(() => {})
+            }
+          },
+        },
+      )
+      return
+    }
     if (form.mode === 'add') {
       const key = recipientKey(data)
-      const existing = recipients.find((item) => recipientKey(item) === key)
+      const existing =
+        recipients.find((item) => item.id === options.existingId) ||
+        recipients.find((item) => recipientKey(item) === key)
       if (existing && options.updateRecipient === false) {
         setForm(null)
         setTab('map')
@@ -388,8 +522,10 @@ export default function App() {
     }
     const snapshot = packages.find((pkg) => pkg.id === form.id)
     const snapshotIndex = packages.findIndex((pkg) => pkg.id === form.id)
+    const returnDetailId = form.returnDetailId
     updatePackage(form.id, data)
     setForm(null)
+    if (returnDetailId) setDetailId(returnDetailId)
     notify('Paket diperbarui.', 'default', {
       label: 'Urungkan',
       onClick: () => snapshot && restorePackageSnapshot(snapshot, snapshotIndex),
@@ -467,7 +603,7 @@ export default function App() {
         },
       },
     )
-    return true
+    return createdPackage
   }
 
   const handleMovePin = (values) => {
@@ -511,12 +647,20 @@ export default function App() {
     )
   }
 
-  const handleStatusChange = (id, status) => {
+  const handleStatusChange = (id, status, failureReason) => {
     const snapshot = packages.find((pkg) => pkg.id === id)
     const snapshotIndex = packages.findIndex((pkg) => pkg.id === id)
-    setStatus(id, status)
+    if (failureReason) {
+      updatePackage(id, { status, failureReason })
+    } else {
+      setStatus(id, status)
+    }
     notify(
-      `Status diubah: ${STATUS[status]?.label.toLowerCase() || status}.`,
+      status === 'delivered'
+        ? `Paket ${snapshot?.name || ''} ditandai terkirim.`
+        : status === 'failed'
+          ? `Paket ${snapshot?.name || ''} ditandai gagal antar${failureReason ? `: ${failureReason}` : ''}.`
+          : `Status diubah: ${STATUS[status]?.label.toLowerCase() || status}.`,
       'default',
       {
         label: 'Urungkan',
@@ -535,12 +679,24 @@ export default function App() {
     notify(`Pin ${pkg.name} ditampilkan di peta.`)
   }
 
+  const captureNavReturn = () => ({
+    tab,
+    routeOpen,
+    detailId,
+    detailReturn,
+    recipientDetailId,
+    recipientDetailMode,
+    recipientHistoryAccess,
+    recipientReturn,
+  })
+
   const handleStartNavigation = (target) => {
     const pkg =
       typeof target === 'string'
         ? packages.find((item) => item.id === target)
         : target
     if (!pkg) return
+    setNavReturn(captureNavReturn())
     closeSheets()
     setRouteFocus(null)
     setNavigationRecipient(null)
@@ -573,6 +729,7 @@ export default function App() {
       return
     }
     if (!recipient) return
+    setNavReturn(captureNavReturn())
     closeSheets()
     setRouteFocus(null)
     setNavigationId(null)
@@ -581,14 +738,23 @@ export default function App() {
   }
 
   const handleCloseNavigation = () => {
-    if (navigationRecipient) {
-      setNavigationRecipient(null)
-      setTab('map')
+    setNavigationRecipient(null)
+    setNavigationId(null)
+    const back = navReturn
+    setNavReturn(null)
+    if (!back) {
+      setTab('dashboard')
+      setRouteOpen(true)
       return
     }
-    setNavigationId(null)
-    setTab('dashboard')
-    setRouteOpen(true)
+    setTab(back.tab)
+    setRouteOpen(back.routeOpen)
+    setDetailReturn(back.detailReturn || null)
+    setRecipientReturn(back.recipientReturn || null)
+    setRecipientDetailMode(back.recipientDetailMode || 'detail')
+    setRecipientHistoryAccess(Boolean(back.recipientHistoryAccess))
+    setRecipientDetailId(back.recipientDetailId || null)
+    setDetailId(back.detailId || null)
   }
 
   const handleNextNavigation = (next) => {
@@ -638,7 +804,6 @@ export default function App() {
     // utama tab itu dan menutup subview rute.
     setRouteOpen(false)
     setRouteFocus(null)
-    if (next !== 'packages') setPackageDatePreset(null)
     clearDraft()
     setTab(next)
   }
@@ -655,6 +820,12 @@ export default function App() {
   }
 
   const openEditRecipient = (recipient) => {
+    const returnContext = {
+      id: recipient.id,
+      mode: recipientDetailMode,
+      allowHistory: recipientHistoryAccess,
+      recipientReturn,
+    }
     closeSheets()
     const data = {
       name: recipient.name,
@@ -664,12 +835,97 @@ export default function App() {
       lat: recipient.lat,
       lng: recipient.lng,
     }
-    setRecipientForm({ id: recipient.id, data, baseline: data })
+    setRecipientForm({ id: recipient.id, data, baseline: data, returnContext, originTab: tab })
   }
 
-  const handleSaveRecipient = async (data, photoChange) => {
+  const closeRecipientForm = () => {
+    const returnContext = recipientForm?.returnContext
+    const originTab = recipientForm?.originTab
+    setRecipientForm(null)
+    if (originTab) setTab(originTab)
+    if (returnContext?.id) {
+      setRecipientReturn(returnContext.recipientReturn || null)
+      setRecipientDetailMode(returnContext.mode || 'detail')
+      setRecipientHistoryAccess(Boolean(returnContext.allowHistory))
+      setRecipientDetailId(returnContext.id)
+    }
+  }
+
+  const handleSaveRecipient = async (data, photoChange, options = {}) => {
     if (!recipientForm) return
+    // Penerima baru: penerima lama yang cocok bisa dibuka saja atau
+    // diperbarui setelah pratinjau, foto ditambahkan bukan mengganti.
+    if (!recipientForm.id) {
+      const existing =
+        recipients.find((item) => item.id === options.existingId) ||
+        recipients.find((item) => recipientKey(item) === recipientKey(data))
+      const existingIndex = existing
+        ? recipients.findIndex((item) => item.id === existing.id)
+        : -1
+      if (existing && options.updateRecipient === false) {
+        setRecipientForm(null)
+        setTab('recipients')
+        setRecipientDetailMode('detail')
+        setRecipientHistoryAccess(true)
+        setRecipientDetailId(existing.id)
+        notify(`Pin ${existing.name} sudah tersimpan. Data lama tidak diubah.`)
+        return
+      }
+      let recipientId = existing?.id || null
+      let createdRecipient = null
+      let previousPhotos = []
+      if (existing) {
+        try {
+          previousPhotos = await loadRecipientPhotos(existing.id)
+        } catch {
+          previousPhotos = []
+        }
+        updateRecipient(existing.id, mergeRecipientUpdate(existing, data))
+      } else {
+        createdRecipient = addRecipient({ ...data, archivedAt: null })
+        recipientId = createdRecipient?.id || null
+      }
+      const photoResult = await applyPhotoAdditions(
+        recipientId,
+        photoChange?.blobs,
+      )
+      setRecipientForm(null)
+      setTab('recipients')
+      setRecipientDetailMode('detail')
+      setRecipientHistoryAccess(true)
+      if (recipientId) setRecipientDetailId(recipientId)
+      if (!photoResult.ok) {
+        notify(
+          'Penerima tersimpan, tetapi foto gagal disimpan di perangkat. Penyimpanan mungkin penuh.',
+          'error',
+        )
+        return
+      }
+      notify(
+        existing?.archivedAt
+          ? `Penerima ${data.name} dipulihkan dari arsip dan datanya diperbarui.`
+          : existing
+            ? `Data penerima ${data.name} diperbarui.`
+            : `Penerima ${data.name} tersimpan.`,
+        'default',
+        {
+          label: 'Urungkan',
+          onClick: () => {
+            setRecipientDetailId(null)
+            if (existing) {
+              restoreRecipientSnapshot(existing, existingIndex)
+              saveRecipientPhotos(existing.id, previousPhotos).catch(() => {})
+            } else if (createdRecipient) {
+              removeRecipient(createdRecipient.id)
+              removeRecipientPhoto(createdRecipient.id).catch(() => {})
+            }
+          },
+        },
+      )
+      return
+    }
     const id = recipientForm.id
+    const returnContext = recipientForm.returnContext
     const snapshot = recipients.find((item) => item.id === id)
     const snapshotIndex = recipients.findIndex((item) => item.id === id)
     let previousPhotos = null
@@ -690,7 +946,9 @@ export default function App() {
       }
     }
     setRecipientForm(null)
-    setRecipientDetailMode('detail')
+    setRecipientReturn(returnContext?.recipientReturn || null)
+    setRecipientDetailMode(returnContext?.mode || 'detail')
+    setRecipientHistoryAccess(Boolean(returnContext?.allowHistory))
     setRecipientDetailId(id)
     if (!photoOk) {
       notify(
@@ -760,13 +1018,27 @@ export default function App() {
     notify('Tap peta untuk memilih lokasi penerima. Isian form tetap tersimpan sebagai draft.')
   }
 
-  const handleEnsureDeliveries = (target) => {
+  const handleEnsureDeliveries = (target, meta = {}) => {
     const list = Array.isArray(target) ? target : target ? [target] : []
+    if (!list.length) return
+    setEnsurePreviewState({
+      list,
+      hiddenNames: meta.hiddenNames || [],
+      onDone: meta.onDone || null,
+    })
+  }
+
+  const confirmEnsureDeliveries = () => {
+    const list = ensurePreviewState?.list || []
+    const onDone = ensurePreviewState?.onDone
+    setEnsurePreviewState(null)
     if (!list.length) return
     const restored = list.filter((item) => item.archivedAt)
     restored.forEach((item) => updateRecipient(item.id, { archivedAt: null }))
     const result = ensureTodayDeliveries(list)
     setRecipientDetailId(null)
+    setRecipientReturn(null)
+    setDetailReturn(null)
     const undo = {
       label: 'Urungkan',
       onClick: () => {
@@ -794,6 +1066,7 @@ export default function App() {
     } else {
       notify('Semua penerima sudah masuk daftar hari ini.')
     }
+    onDone?.()
   }
 
   const handleCancelDelivery = async (pkg) => {
@@ -814,7 +1087,7 @@ export default function App() {
     }
     removePackage(pkg.id)
     removeProof(pkg.id).catch(() => {})
-    notify(`Pengiriman ${pkg.name} dibatalkan.`, 'default', {
+    notify(`Paket ${pkg.name} dihapus dari daftar hari ini.`, 'default', {
       label: 'Urungkan',
       onClick: () => {
         restorePackageSnapshot(pkg, snapshotIndex)
@@ -823,12 +1096,46 @@ export default function App() {
     })
   }
 
-  const handleOpenOrderFromRecipient = (pkg) => {
+  const handleOpenOrderFromRecipient = (pkg, options = {}) => {
+    setDetailReturn({
+      type: 'recipient',
+      id: recipientDetailId,
+      mode: recipientDetailMode,
+      allowHistory: recipientHistoryAccess,
+      recipientReturn,
+      history: Boolean(options.fromHistory),
+      label: options.fromHistory
+        ? 'Kembali ke riwayat pesanan'
+        : 'Kembali ke sheet antar',
+    })
     setRecipientDetailId(null)
-    setRouteFocus(null)
-    setPackageDatePreset(null)
-    setTab('packages')
     setDetailId(pkg.id)
+  }
+
+  const closeDetail = () => {
+    const back = detailReturn
+    setDetailId(null)
+    setDetailReturn(null)
+    if (back?.type === 'recipient' && back.id) {
+      setRecipientReturn(back.recipientReturn || null)
+      setRecipientDetailMode(back.mode || 'detail')
+      setRecipientHistoryAccess(Boolean(back.allowHistory))
+      setRecipientHistoryInit(
+        back.history ? { id: back.id, ts: Date.now() } : null,
+      )
+      setRecipientDetailId(back.id)
+    }
+  }
+
+  const closeRecipientDetail = () => {
+    const back = recipientReturn
+    setRecipientDetailId(null)
+    setRecipientReturn(null)
+    setRecipientHistoryInit(null)
+    if (back?.type === 'package' && back.id) {
+      setDetailReturn(back.detailReturn || null)
+      setDetailId(back.id)
+    }
   }
 
   const handleShowRecipientOnMap = (recipient) => {
@@ -840,12 +1147,14 @@ export default function App() {
   }
 
   const handleOpenRecipientFromPackage = (id) => {
+    setRecipientReturn(
+      detailId ? { type: 'package', id: detailId, detailReturn } : null,
+    )
     setDetailId(null)
-    setPackageDatePreset(null)
-    setRouteFocus(null)
-    setTab('recipients')
+    setDetailReturn(null)
     setRecipientDetailMode('detail')
     setRecipientHistoryAccess(false)
+    setRecipientHistoryInit(null)
     setRecipientDetailId(id)
   }
 
@@ -877,6 +1186,10 @@ export default function App() {
       codAmount: 0,
       deliveryDate: todayKey(),
       status: 'pending',
+      phone: navigationRecipient.phone || '',
+      note: '',
+      trackingNumber: '',
+      recipientId: navigationRecipient.id,
     }
     return (
       <div className="app app--nav">
@@ -903,6 +1216,16 @@ export default function App() {
           <strong>KurirPin</strong>
           <span>Pin point kurir paket</span>
         </div>
+<button
+          type="button"
+          className="header-btn header-btn--guide"
+          onClick={handleOpenGuide}
+          aria-label="Buka panduan dan bantuan"
+          title="Panduan dan bantuan"
+        >
+          <Icon name="message" size={21} />
+          <span>Panduan</span>
+        </button>
         <button
           type="button"
           className="header-btn"
@@ -951,31 +1274,36 @@ export default function App() {
                 onCancelPickRecipient={handleCancelPickRecipient}
               />
             ) : null}
-            {tab === 'packages' ? (
+{/* Tab Paket, Penerima, dan Dashboard tetap terpasang supaya
+                pencarian dan filter bertahan saat ganti tab. Peta dibuat
+                ulang tiap dibuka supaya pin hari ini kembali jadi default. */}
+            <div className={tab === 'packages' ? '' : 'tab-hidden'}>
               <PackagesPage
-                key={packageDatePreset ? `preset-${packageDatePreset.ts}` : 'default'}
                 onOpenDetail={openDetail}
                 datePreset={packageDatePreset}
                 onOpenLabelScan={() => setLabelScanOpen(true)}
+                onAddManual={openAddManual}
               />
-            ) : null}
-            {tab === 'recipients' ? (
+            </div>
+            <div className={tab === 'recipients' ? '' : 'tab-hidden'}>
               <RecipientsPage
                 onOpenDetail={openRecipientDetail}
                 onEnsureDeliveries={handleEnsureDeliveries}
                 onOpenLabelScan={() => setLabelScanOpen(true)}
+                onAddRecipient={openAddRecipient}
               />
-            ) : null}
-            {tab === 'dashboard' ? (
+            </div>
+            <div className={tab === 'dashboard' ? '' : 'tab-hidden'}>
               <DashboardPage
                 onOpenLabelScan={() => setLabelScanOpen(true)}
+                onAddManual={openAddManual}
+                onOpenGuide={handleOpenGuide}
                 onOpenDate={handleOpenPackageDate}
                 onOpenRoute={handleOpenRoute}
-                onOpenTab={handleTabChange}
                 onOpenDetail={openDetail}
                 onStartNavigation={handleStartNavigation}
               />
-            ) : null}
+            </div>
           </>
         )}
       </main>
@@ -990,7 +1318,9 @@ export default function App() {
         pkg={detailPkg}
         recipient={detailRecipient}
         open={Boolean(detailPkg)}
-        onClose={() => setDetailId(null)}
+        onClose={closeDetail}
+        onBack={detailReturn ? closeDetail : null}
+        backLabel={detailReturn?.label || ''}
         onEdit={openEdit}
         onDelete={handleDeletePackage}
         onShowOnMap={handleShowOnMap}
@@ -1003,14 +1333,16 @@ export default function App() {
         myPos={myPos}
       />
 
-      <RecipientDetailSheet
-        key={recipientDetailId || 'recipient-detail'}
+<RecipientDetailSheet
+        key={`${recipientDetailId || 'recipient-detail'}-${recipientHistoryInit?.ts || 0}`}
         recipient={recipientDetail}
         orders={recipientOrders}
         mode={recipientDetailMode}
         allowHistory={recipientHistoryAccess}
         open={Boolean(recipientDetail)}
-        onClose={() => setRecipientDetailId(null)}
+        onClose={closeRecipientDetail}
+        onStatusChange={handleStatusChange}
+        initialHistoryOpen={recipientHistoryInit?.id === recipientDetailId}
         onEdit={openEditRecipient}
         onDelete={handleDeleteRecipient}
         onEnsure={handleEnsureDeliveries}
@@ -1027,7 +1359,9 @@ export default function App() {
           key={
             form.mode === 'edit'
               ? `edit-${form.id}`
-              : `add-${form.draft.lat}-${form.draft.lng}`
+              : form.mode === 'manual'
+                ? 'manual'
+                : `add-${form.draft.lat}-${form.draft.lng}`
           }
           open
           mode={form.mode}
@@ -1035,32 +1369,39 @@ export default function App() {
           baseline={formBaseline}
           recipient={formRecipient}
           recipients={recipients}
-          onClose={() => setForm(null)}
+          packages={packages}
+          onClose={closePackageForm}
           onSubmit={handleSubmitPackage}
           onMovePin={handleMovePin}
         />
       ) : null}
 
       {recipientForm && !pickingRecipient ? (
-        <RecipientForm
-          key={`edit-${recipientForm.id}`}
+<RecipientForm
+          key={recipientForm.id ? `edit-${recipientForm.id}` : 'new-recipient'}
           open
           initial={recipientForm.data}
           baseline={recipientForm.baseline}
           recipientId={recipientForm.id}
           recipients={recipients}
-          onClose={() => setRecipientForm(null)}
+          onClose={closeRecipientForm}
           onSubmit={handleSaveRecipient}
           onPickOnMap={handlePickRecipientOnMap}
         />
       ) : null}
 
-      <LabelScanSheet
+<LabelScanSheet
         open={labelScanOpen}
         recipients={recipients}
+        packages={packages}
         myPos={myPos}
         onClose={() => setLabelScanOpen(false)}
         onSave={handleSaveLabelScan}
+        onViewPackage={(id) => {
+          setTab('packages')
+          setRouteOpen(false)
+          openDetail(id)
+        }}
       />
 
       <SettingsSheet
@@ -1068,7 +1409,68 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onOpenGuide={handleOpenGuide}
       />
-      <GuideSheet open={guideOpen} onClose={handleCloseGuide} />
+<GuideSheet
+        open={guideOpen}
+        onClose={handleCloseGuide}
+        onOpenLabelScan={() => setLabelScanOpen(true)}
+        onAddManual={openAddManual}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+      {ensurePreviewState ? (
+        <ConfirmDialog
+          open
+          title="Masukkan ke daftar antar hari ini?"
+          message="Periksa dulu sebelum paket dibuat."
+          primaryLabel="Batal, jangan buat dulu"
+          onPrimary={() => setEnsurePreviewState(null)}
+          secondaryLabel="Ya, masukkan ke daftar hari ini"
+          onSecondary={confirmEnsureDeliveries}
+        >
+          {(() => {
+            const preview = buildEnsurePreview(
+              packages,
+              ensurePreviewState.list,
+              todayKey(),
+            )
+            return (
+              <ul className="change-list ensure-preview">
+                <li>
+                  <strong>Penerima terpilih ({preview.totalRecipients}):</strong>{' '}
+                  {preview.names.join(', ')}
+                </li>
+                {ensurePreviewState.hiddenNames.length ? (
+                  <li>
+                    <strong>Tersembunyi oleh pencarian atau filter:</strong>{' '}
+                    {ensurePreviewState.hiddenNames.join(', ')}. Mereka tetap
+                    ikut dimasukkan.
+                  </li>
+                ) : null}
+                <li>
+                  <strong>Paket baru:</strong> {preview.newPackages} paket
+                  (jumlah {preview.quantity}), COD {formatRupiah(preview.codAmount)}
+                </li>
+                <li>
+                  <strong>Tanggal antar:</strong> hari ini,{' '}
+                  {formatScheduleDate(preview.date)}
+                </li>
+                {preview.alreadyTodayNames.length ? (
+                  <li>
+                    <strong>Sudah ada di daftar hari ini:</strong>{' '}
+                    {preview.alreadyTodayNames.join(', ')}. Tidak dibuatkan
+                    paket dobel.
+                  </li>
+                ) : null}
+                {preview.archivedNames.length ? (
+                  <li>
+                    <strong>Dipulihkan dari arsip:</strong>{' '}
+                    {preview.archivedNames.join(', ')}
+                  </li>
+                ) : null}
+              </ul>
+            )
+          })()}
+        </ConfirmDialog>
+      ) : null}
       <ToastHost />
     </div>
   )

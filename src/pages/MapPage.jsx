@@ -40,6 +40,7 @@ export default function MapPage({
   // kurir mengganti mode pin sendiri. Membuka Peta berikutnya kembali
   // ke default hari ini karena komponen ini dibuat ulang.
   const [dismissedTargetTs, setDismissedTargetTs] = useState(null)
+  const [gpsError, setGpsError] = useState('')
   const forcedTarget =
     focusTarget?.pinId && focusTarget.ts !== dismissedTargetTs
       ? focusTarget
@@ -212,10 +213,12 @@ export default function MapPage({
   const handleLocate = async () => {
     try {
       const point = await locate()
+      setGpsError('')
       setLocalFocus({ ...point, zoom: 16, ts: Date.now() })
       notify('Lokasi Anda ditemukan.')
     } catch (error) {
-      notify(error.message || 'Gagal mengambil lokasi.', 'error')
+      setGpsError(error.message || 'Lokasi tidak bisa diambil.')
+      notify(error.message || 'Lokasi tidak bisa diambil.', 'error')
     }
   }
 
@@ -279,6 +282,22 @@ export default function MapPage({
             title="Hilangkan semua pin"
           >
             <Icon name="eyeOff" size={18} />
+          </button>
+        </div>
+      ) : null}
+
+{gpsError ? (
+        <div className="map-gps-error save-warning" role="alert">
+          <span>{gpsError}</span>
+          <button type="button" className="link-btn" onClick={handleLocate}>
+            Coba lagi
+          </button>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => setGpsError('')}
+          >
+            Tutup
           </button>
         </div>
       ) : null}

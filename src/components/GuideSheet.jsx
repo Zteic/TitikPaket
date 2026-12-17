@@ -11,10 +11,45 @@ const STATUS_HELP = {
   returned: 'Paket dikembalikan ke penjual.',
 }
 
-export default function GuideSheet({ open, onClose }) {
+export default function GuideSheet({ open, onClose, onOpenLabelScan, onAddManual, onOpenSettings }) {
   return (
     <Sheet open={open} title="Panduan singkat" onClose={onClose}>
       <div className="guide">
+        <section>
+          <h3 className="section-title">Mulai dari sini</h3>
+          <div className="btn-row guide-actions">
+            <button
+              type="button"
+              className="btn btn--accent"
+              onClick={() => {
+                onClose()
+                onOpenLabelScan?.()
+              }}
+            >
+              <Icon name="camera" size={16} />
+              Foto resi
+            </button>
+            <button
+              type="button"
+              className="btn btn--dark"
+              onClick={() => {
+                onClose()
+                onAddManual?.()
+              }}
+            >
+              <Icon name="plus" size={16} strokeWidth={2.4} />
+              Tambah paket manual
+            </button>
+          </div>
+          <p className="note">
+            Foto resi membaca label lalu Anda memeriksa formnya. Tambah paket
+            manual mengisi form yang sama tanpa foto, penerima lama bisa
+            dipilih dan pin wajib ditentukan.
+          </p>
+        </section>
+
+        <div className="divider" />
+
         <section>
           <h3 className="section-title">Alur singkat</h3>
           <ol className="guide-steps">
@@ -38,7 +73,7 @@ export default function GuideSheet({ open, onClose }) {
                 <strong>Masukkan paket hari ini</strong>
                 <p>
                   Buka tab Penerima, gunakan mode Pilih untuk beberapa penerima,
-                  lalu tekan Antar paket. Nominal COD bisa diisi lewat Ubah
+                  lalu tekan Masukkan ke daftar antar hari ini dan periksa pratinjaunya. Nominal COD bisa diisi lewat Ubah
                   paket; total terkumpul dan belum ditagih muncul di daftar
                   paket.
                 </p>
@@ -220,6 +255,40 @@ export default function GuideSheet({ open, onClose }) {
               </div>
             ))}
           </div>
+        </section>
+
+        <div className="divider" />
+
+<section>
+          <h3 className="section-title">Contoh data dan backup</h3>
+          <p className="note">
+            Ingin mencoba dulu tanpa data asli? Buka Pengaturan (ikon roda
+            gigi), bagian Data dan backup, lalu Muat contoh data. Contoh data
+            bercampur dengan data Anda, jadi hapus lewat Hapus semua data di
+            Pengaturan bila sudah selesai mencoba dan belum ada data asli
+            yang perlu disimpan.
+          </p>
+          <p className="note">
+            Backup: di Pengaturan bagian Data dan backup, tekan Ekspor backup
+            untuk mengunduh file JSON berisi paket dan penerima, lalu simpan
+            file itu di tempat aman. Impor backup mengganti data saat ini
+            dengan isi file. Foto bukti dan foto penerima tidak ikut file
+            backup, jadi backup rutin tetap penting tetapi foto hanya ada di
+            perangkat ini.
+          </p>
+          {onOpenSettings ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => {
+                onClose()
+                onOpenSettings()
+              }}
+            >
+              <Icon name="settings" size={16} />
+              Buka Pengaturan
+            </button>
+          ) : null}
         </section>
 
         <div className="divider" />
