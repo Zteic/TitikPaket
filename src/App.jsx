@@ -56,6 +56,7 @@ export default function App() {
   )
   const [recipientDetailId, setRecipientDetailId] = useState(null)
   const [recipientDetailMode, setRecipientDetailMode] = useState('detail')
+  const [recipientHistoryAccess, setRecipientHistoryAccess] = useState(false)
   const [recipientForm, setRecipientForm] = useState(null)
   const [pickingRecipient, setPickingRecipient] = useState(false)
   const [draftPoint, setDraftPoint] = useState(null)
@@ -398,10 +399,13 @@ export default function App() {
   }
 
   // Dari navbar Peta: mode antar (delivery). Dari Penerima/detail paket:
-  // mode detail lengkap.
-  const openRecipientDetail = (id, mode = 'detail') => {
+  // mode detail lengkap. Riwayat pesanan HANYA boleh diakses bila data
+  // penerima dibuka lewat navbar Penerima (allowHistory), bukan saat
+  // pengiriman paket terbaru/hari ini/berikutnya dari jalur lain.
+  const openRecipientDetail = (id, mode = 'detail', allowHistory = false) => {
     closeSheets()
     setRecipientDetailMode(mode)
+    setRecipientHistoryAccess(Boolean(allowHistory) && mode === 'detail')
     setRecipientDetailId(id)
   }
 
@@ -514,6 +518,7 @@ export default function App() {
     setRouteFocus(null)
     setTab('recipients')
     setRecipientDetailMode('detail')
+    setRecipientHistoryAccess(false)
     setRecipientDetailId(id)
   }
 
@@ -631,6 +636,7 @@ export default function App() {
         recipient={recipientDetail}
         orders={recipientOrders}
         mode={recipientDetailMode}
+        allowHistory={recipientHistoryAccess}
         open={Boolean(recipientDetail)}
         onClose={() => setRecipientDetailId(null)}
         onEdit={openEditRecipient}

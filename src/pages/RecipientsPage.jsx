@@ -325,7 +325,7 @@ export default function RecipientsPage({
                 selected={selectedSet.has(recipient.id)}
                 selectable={selectionMode}
                 onToggleSelect={toggleSelect}
-                onOpen={(item) => onOpenDetail(item.id)}
+                onOpen={(item) => onOpenDetail(item.id, 'detail', true)}
               />
             )
           })}

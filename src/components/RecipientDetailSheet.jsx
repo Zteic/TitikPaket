@@ -14,7 +14,8 @@ import { PRIVATE_NOTE_MAX } from '../lib/storage'
 // Dua mode sheet penerima:
 // - mode "detail" (dari navbar Penerima / detail paket): informasi lengkap
 //   data penerima — statistik, agregat penilaian ringkas, catatan pribadi,
-//   arsip/edit/hapus, dan tombol Riwayat yang membuka sheet riwayat khusus.
+//   arsip/edit/hapus. Tombol Riwayat hanya tampil bila allowHistory
+//   (dibuka lewat navbar Penerima); jalur lain tidak bisa membuka riwayat.
 // - mode "delivery" (dari navbar Peta): hanya yang dibutuhkan saat
 //   mengantar — nama, badge agregat kecil, alamat/petunjuk, paket aktif
 //   hari ini, Telepon/WhatsApp/Navigasi, dan aksi antar. Tanpa riwayat,
@@ -24,6 +25,7 @@ export default function RecipientDetailSheet({
   orders,
   open,
   mode = 'detail',
+  allowHistory = false,
   onClose,
   onEdit,
   onDelete,
@@ -93,7 +95,7 @@ export default function RecipientDetailSheet({
   }
 
   // Sheet riwayat khusus penerima ini, dibuka dari tombol Riwayat.
-  if (historyOpen && !delivery) {
+  if (historyOpen && !delivery && allowHistory) {
     const filteredHistory = sorted.filter(
       (pkg) =>
         (historyStatus === 'all' || pkg.status === historyStatus) &&
@@ -420,7 +422,7 @@ export default function RecipientDetailSheet({
               WhatsApp
             </a>
           ) : null}
-          {!delivery ? (
+          {!delivery && allowHistory ? (
             <button
               type="button"
               className="btn btn--ghost btn--sm"

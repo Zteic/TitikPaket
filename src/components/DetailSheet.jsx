@@ -3,7 +3,7 @@ import Icon from './Icon'
 import ProofPhotoButton from './ProofPhotoButton'
 import StatusBadge from './StatusBadge'
 import StatusPicker from './StatusPicker'
-import RatingControl, { RatingSummary } from './RatingControl'
+import RatingControl, { RatingBadge } from './RatingControl'
 import { FAILURE_REASONS } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import { formatScheduleDate } from '../lib/schedule'
@@ -143,7 +143,9 @@ export default function DetailSheet({
           <>
             <RatingControl pkg={pkg} onRate={onUpdate} />
             {recipientAggregate ? (
-              <RatingSummary aggregate={recipientAggregate} />
+              <div className="rating-summary">
+                <RatingBadge rating={recipientAggregate.rating} />
+              </div>
             ) : null}
           </>
         ) : null}
