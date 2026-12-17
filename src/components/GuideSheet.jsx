@@ -52,7 +52,7 @@ export default function GuideSheet({ open, onClose }) {
                 <strong>Atur rute dan navigasi</strong>
                 <p>
                   Urutan rute mengikuti prioritas status lalu jarak terdekat.
-                  Mulai navigasi dari halaman Rute.
+                  Mulai navigasi dari tombol Rute hari ini di tab Dashboard. Saat membuka Peta, pin pengiriman hari ini selalu aktif lebih dulu.
                 </p>
               </div>
             </li>

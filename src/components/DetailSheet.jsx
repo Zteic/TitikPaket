@@ -166,7 +166,7 @@ export default function DetailSheet({
                 onClick={() => onOpenRoute(pkg)}
               >
                 <Icon name="route" size={17} />
-                Buka di rute
+                Buka rute antar
               </button>
             ) : null}
             {!linked ? (
