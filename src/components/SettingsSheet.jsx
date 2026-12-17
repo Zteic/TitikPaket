@@ -5,7 +5,13 @@ import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { APP_VERSION } from '../lib/constants'
 import { buildDemoData, buildDemoPhotoBlobs } from '../lib/demoData'
-import { saveRecipientPhotos } from '../lib/proofs'
+import {
+  clearProofs,
+  clearRecipientPhotos,
+  loadAllPhotos,
+  restoreAllPhotos,
+  saveRecipientPhotos,
+} from '../lib/proofs'
 import { buildBackup, markBackupExported, parseBackup } from '../lib/storage'
 import { formatCoordinate } from '../lib/utils'
 
@@ -28,22 +34,59 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
   const fileRef = useRef(null)
 
   const handleExport = () => {
-    const data = buildBackup(packages, recipients)
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: 'application/json',
-    })
-    const url = URL.createObjectURL(blob)
-    const date = new Date().toISOString().slice(0, 10)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `kurirpin-backup-${date}.json`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
-    markBackupExported()
-    notify('Backup data diunduh.')
+    try {
+      const data = buildBackup(packages, recipients)
+      const text = JSON.stringify(data, null, 2)
+      const blob = new Blob([text], { type: 'application/json' })
+      if (!blob.size) throw new Error('File backup kosong.')
+      const url = URL.createObjectURL(blob)
+      const date = new Date().toISOString().slice(0, 10)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `kurirpin-backup-${date}.json`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000)
+      // Ditandai berhasil hanya setelah file benar-benar dibuat dan
+      // unduhan dimulai. Foto tidak ikut file backup.
+      markBackupExported()
+      notify(
+        'File backup dibuat dan unduhan dimulai. Periksa folder unduhan. Foto tidak ikut file backup.',
+      )
+    } catch {
+      notify(
+        'Backup gagal dibuat. Data belum tercadangkan, coba lagi.',
+        'error',
+      )
+    }
   }
+
+  const snapshotAll = async () => {
+    let photos = { proofs: {}, recipientPhotos: {} }
+    try {
+      photos = await loadAllPhotos()
+    } catch {
+      photos = { proofs: {}, recipientPhotos: {} }
+    }
+    return { packages, recipients, photos }
+  }
+
+  const undoRestoreAll = (snapshot) => ({
+    label: 'Urungkan',
+    onClick: async () => {
+      replaceAll(snapshot.packages, snapshot.recipients)
+      try {
+        await restoreAllPhotos(snapshot.photos)
+        notify('Data sebelumnya dipulihkan utuh termasuk foto.')
+      } catch {
+        notify(
+          'Data dipulihkan, tetapi foto gagal dipulihkan di perangkat.',
+          'error',
+        )
+      }
+    },
+  })
 
   const handleImport = async (event) => {
     const file = event.target.files?.[0]
@@ -54,25 +97,47 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
       const data = parseBackup(text)
       if (
         !window.confirm(
-          `Impor ${data.packages.length} paket & ${data.recipients.length} penerima? Data saat ini akan diganti.`,
+          `Impor ${data.packages.length} paket dan ${data.recipients.length} penerima? Data saat ini, termasuk riwayat, penilaian, catatan pribadi, dan semua foto, akan diganti.`,
         )
       ) {
         return
       }
+      const snapshot = await snapshotAll()
       replaceAll(data.packages, data.recipients)
+      await Promise.allSettled([clearProofs(), clearRecipientPhotos()])
       notify(
-        `${data.packages.length} paket & ${data.recipients.length} penerima diimpor.`,
+        `${data.packages.length} paket dan ${data.recipients.length} penerima diimpor.`,
+        'default',
+        undoRestoreAll(snapshot),
       )
     } catch (error) {
       notify(error.message || 'Gagal impor backup.', 'error')
     }
   }
 
+  const handleClearAll = async () => {
+    if (
+      !window.confirm(
+        'Hapus semua paket dan data penerima? Riwayat, penilaian, catatan pribadi, galeri foto penerima, dan foto bukti ikut hilang.',
+      )
+    ) {
+      return
+    }
+    const snapshot = await snapshotAll()
+    clearAll()
+    await Promise.allSettled([clearProofs(), clearRecipientPhotos()])
+    notify('Semua data dihapus.', 'default', undoRestoreAll(snapshot))
+  }
+
   const handleSetStartFromMe = async () => {
     try {
       const point = await locate()
+      const previous = settings.startPoint
       setStartPoint({ ...point, label: 'Lokasi saya' })
-      notify('Titik awal disimpan dari lokasi Anda.')
+      notify('Titik awal disimpan dari lokasi Anda.', 'default', {
+        label: 'Urungkan',
+        onClick: () => setStartPoint(previous),
+      })
     } catch (error) {
       notify(error.message || 'Gagal mengambil lokasi.', 'error')
     }
@@ -104,7 +169,10 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
 
     const firstRecipient = createdRecipients.values().next().value
     if (firstRecipient) {
-      saveRecipientPhotos(firstRecipient.id, buildDemoPhotoBlobs()).catch(() => {})
+      saveRecipientPhotos(firstRecipient.id, buildDemoPhotoBlobs()).catch(
+        () =>
+          notify('Foto contoh gagal disimpan di perangkat.', 'error'),
+      )
     }
 
     let createdPackages = 0
@@ -223,7 +291,15 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setStartPoint(null)}
+                onClick={() => {
+                  const previous = settings.startPoint
+                  if (!window.confirm('Hapus titik awal ini?')) return
+                  setStartPoint(null)
+                  notify('Titik awal dihapus.', 'default', {
+                    label: 'Urungkan',
+                    onClick: () => setStartPoint(previous),
+                  })
+                }}
                 aria-label="Hapus titik awal"
               >
                 <Icon name="trash" size={18} />
@@ -283,16 +359,7 @@ export default function SettingsSheet({ open, onClose, onOpenGuide }) {
             <button
               type="button"
               className="btn btn--danger-ghost btn--sm"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    'Hapus semua paket dan data penerima? Tindakan ini tidak bisa dibatalkan.',
-                  )
-                ) {
-                  clearAll()
-                  notify('Semua data dihapus.')
-                }
-              }}
+              onClick={handleClearAll}
             >
               <Icon name="trash" size={16} />
               Hapus semua data

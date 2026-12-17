@@ -14,6 +14,7 @@ import { migrateLegacyPackages } from './recipient'
 import { dateKey } from './schedule'
 import { createId } from './utils'
 import { normalizeAttempts } from './attempts'
+import { writeLocal } from './uxSafety'
 
 function safeParse(raw, fallback) {
   if (!raw) return fallback
@@ -172,12 +173,10 @@ export function loadPackages() {
   }
 }
 
+// Mengembalikan { ok } supaya kegagalan simpan terlihat, bukan
+// ditelan diam-diam sementara toast tetap bilang berhasil.
 export function savePackages(packages) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(packages))
-  } catch {
-    /* penyimpanan penuh atau diblokir browser */
-  }
+  return writeLocal(localStorage, STORAGE_KEY, packages)
 }
 
 export function loadRecipients() {
@@ -190,12 +189,10 @@ export function loadRecipients() {
   }
 }
 
+// Mengembalikan { ok } supaya kegagalan simpan terlihat, bukan
+// ditelan diam-diam sementara toast tetap bilang berhasil.
 export function saveRecipients(recipients) {
-  try {
-    localStorage.setItem(RECIPIENTS_KEY, JSON.stringify(recipients))
-  } catch {
-    /* penyimpanan penuh atau diblokir browser */
-  }
+  return writeLocal(localStorage, RECIPIENTS_KEY, recipients)
 }
 
 function migrationDone() {
@@ -277,12 +274,10 @@ export function applyDisplaySettings(settings) {
   root.dataset.textSize = textSize
 }
 
+// Mengembalikan { ok } supaya kegagalan simpan terlihat, bukan
+// ditelan diam-diam sementara toast tetap bilang berhasil.
 export function saveSettings(settings) {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
-  } catch {
-    /* penyimpanan penuh atau diblokir browser */
-  }
+  return writeLocal(localStorage, SETTINGS_KEY, settings)
 }
 
 export function backupMeta() {
@@ -299,8 +294,9 @@ export function backupMeta() {
 export function markBackupExported() {
   try {
     localStorage.setItem(BACKUP_LAST_KEY, String(Date.now()))
+    return true
   } catch {
-    /* penyimpanan penuh atau diblokir browser */
+    return false
   }
 }
 

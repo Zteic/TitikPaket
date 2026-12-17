@@ -5,13 +5,17 @@ import RecipientPhotoField from './RecipientPhotoField'
 import FormWarnings from './FormWarnings'
 import StatusPicker from './StatusPicker'
 import QuantityInput from './QuantityInput'
+import { DiscardConfirm, ConfirmDialog } from './ConfirmDialog'
 import { formatCoordinate, formatRupiah } from '../lib/utils'
 import { todayKey } from '../lib/schedule'
+import { recipientKey } from '../lib/recipient'
+import { isDirty, recipientChanges } from '../lib/uxSafety'
 
 export default function PackageForm({
   open,
   mode,
   initial,
+  baseline,
   recipient,
   recipients = [],
   onClose,
@@ -28,9 +32,45 @@ export default function PackageForm({
   const [codAmount, setCodAmount] = useState(
     initial?.codAmount ? String(initial.codAmount) : '',
   )
-  const [photoChange, setPhotoChange] = useState(null)
+  const [photoChange, setPhotoChange] = useState(initial?.photoChange || null)
   const [error, setError] = useState('')
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const [overwritePreview, setOverwritePreview] = useState(null)
   const isEdit = mode === 'edit'
+
+  const currentValues = {
+    name,
+    phone,
+    address,
+    note,
+    status,
+    deliveryDate,
+    quantity,
+    codAmount,
+    lat: initial?.lat ?? null,
+    lng: initial?.lng ?? null,
+  }
+  const baseSource = baseline || initial || {}
+  const baselineValues = {
+    name: baseSource.name || '',
+    phone: baseSource.phone || '',
+    address: baseSource.address || '',
+    note: baseSource.note || '',
+    status: baseSource.status || 'pending',
+    deliveryDate: baseSource.deliveryDate || deliveryDate,
+    quantity: baseSource.quantity || 1,
+    codAmount: baseSource.codAmount ? String(baseSource.codAmount) : '',
+    lat: baseSource.lat ?? null,
+    lng: baseSource.lng ?? null,
+  }
+  const dirty = isDirty(baselineValues, currentValues) || Boolean(photoChange?.dirty)
+
+  const requestClose = () => {
+    if (dirty) setDiscardOpen(true)
+    else onClose()
+  }
+
+  const draftValues = () => ({ ...currentValues, photoChange })
 
   const handleSubmit = (event) => {
     event.preventDefault()
@@ -51,7 +91,19 @@ export default function PackageForm({
       lng: Number(initial.lng),
     }
     if (!isEdit) {
-      onSubmit(base, photoChange)
+      const existing = recipients.find(
+        (item) => recipientKey(item) === recipientKey(base),
+      )
+      const changes = existing
+        ? recipientChanges(existing, base, {
+            photoAdditions: photoChange?.blobs?.length || 0,
+          })
+        : []
+      if (existing && changes.length) {
+        setOverwritePreview({ existing, changes, data: base })
+        return
+      }
+      onSubmit(base, photoChange, { updateRecipient: true })
       return
     }
     if (!deliveryDate) {
@@ -71,7 +123,7 @@ export default function PackageForm({
     <Sheet
       open={open}
       title={isEdit ? 'Ubah paket' : 'Tambah pin'}
-      onClose={onClose}
+      onClose={requestClose}
     >
       <form className="form" onSubmit={handleSubmit}>
         <div className="coords-chip">
@@ -82,7 +134,11 @@ export default function PackageForm({
               : 'Lokasi belum dipilih'}
           </span>
           {onMovePin ? (
-            <button type="button" className="link-btn" onClick={onMovePin}>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => onMovePin(draftValues())}
+            >
               Ubah pin
             </button>
           ) : null}
@@ -172,7 +228,15 @@ export default function PackageForm({
         </label>
 
         {!isEdit ? (
-          <RecipientPhotoField onChange={setPhotoChange} />
+          <RecipientPhotoField
+            initialBlobs={initial?.photoChange?.blobs || null}
+            onChange={(change) =>
+              setPhotoChange((prev) => ({
+                ...change,
+                dirty: change.dirty || Boolean(prev?.dirty),
+              }))
+            }
+          />
         ) : null}
 
         {isEdit ? (
@@ -215,6 +279,9 @@ export default function PackageForm({
             <div className="field">
               <span>Status pengantaran</span>
               <StatusPicker value={status} onChange={setStatus} />
+              <span className="field-hint">
+                Status di form tersimpan setelah menekan Simpan perubahan.
+              </span>
             </div>
           </>
         ) : null}
@@ -222,7 +289,7 @@ export default function PackageForm({
         {error ? <p className="form-error">{error}</p> : null}
 
         <div className="form-actions">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>
+          <button type="button" className="btn btn--ghost" onClick={requestClose}>
             Batal
           </button>
           <button type="submit" className="btn btn--accent">
@@ -231,6 +298,50 @@ export default function PackageForm({
           </button>
         </div>
       </form>
+      <DiscardConfirm
+        open={discardOpen}
+        onStay={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false)
+          onClose()
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(overwritePreview)}
+        title="Penerima ini sudah tersimpan"
+        message={
+          overwritePreview
+            ? `Pin ini cocok dengan penerima "${overwritePreview.existing.name}". Periksa perubahan sebelum data lama diperbarui. Field kosong tidak menimpa data lama.`
+            : ''
+        }
+        primaryLabel="Tampilkan pin lama saja"
+        onPrimary={() => {
+          const preview = overwritePreview
+          setOverwritePreview(null)
+          if (preview) {
+            onSubmit(preview.data, photoChange, { updateRecipient: false })
+          }
+        }}
+        secondaryLabel="Perbarui penerima juga"
+        onSecondary={() => {
+          const preview = overwritePreview
+          setOverwritePreview(null)
+          if (preview) {
+            onSubmit(preview.data, photoChange, { updateRecipient: true })
+          }
+        }}
+      >
+        {overwritePreview ? (
+          <ul className="change-list">
+            {overwritePreview.changes.map((change) => (
+              <li key={change.key}>
+                <strong>{change.label}:</strong> {change.from} menjadi{' '}
+                {change.to}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </ConfirmDialog>
     </Sheet>
   )
 }

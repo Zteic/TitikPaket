@@ -11,6 +11,7 @@ import { formatScheduleDate, todayKey } from '../lib/schedule'
 import { attemptLabel } from '../lib/attempts'
 import { formatDate, formatRupiah, telLink, waLink } from '../lib/utils'
 import { PRIVATE_NOTE_MAX } from '../lib/storage'
+import { useToast } from '../context/toastContext'
 
 // Dua mode sheet penerima:
 // - mode "detail" (dari navbar Penerima / detail paket): informasi lengkap
@@ -41,6 +42,7 @@ export default function RecipientDetailSheet({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyStatus, setHistoryStatus] = useState('all')
   const [historyDate, setHistoryDate] = useState('')
+  const { notify } = useToast()
   const [privateNote, setPrivateNote] = useState(recipient?.privateNote || '')
   const [noteSaved, setNoteSaved] = useState(false)
 
@@ -77,6 +79,36 @@ export default function RecipientDetailSheet({
     setNoteSaved(true)
   }
 
+  // Menutup sheet (Escape, backdrop, tombol tutup) saat catatan masih
+  // diketik menyimpan catatan dulu, tidak membuangnya.
+  const handleClose = () => {
+    if (noteDirty) savePrivateNote()
+    onClose()
+  }
+
+  const handleArchiveToggle = () => {
+    if (archived) {
+      onUpdate?.(recipient.id, { archivedAt: null })
+      notify(`${recipient.name} dipulihkan dari arsip.`, 'default', {
+        label: 'Urungkan',
+        onClick: () =>
+          onUpdate?.(recipient.id, { archivedAt: recipient.archivedAt }),
+      })
+      return
+    }
+    if (
+      window.confirm(
+        `Arsipkan "${recipient.name}"? Penerima disembunyikan dari daftar utama. Riwayat, penilaian, foto, dan catatan pribadi tetap tersimpan dan bisa dipulihkan.`,
+      )
+    ) {
+      onUpdate?.(recipient.id, { archivedAt: Date.now() })
+      notify(`${recipient.name} diarsipkan.`, 'default', {
+        label: 'Urungkan',
+        onClick: () => onUpdate?.(recipient.id, { archivedAt: null }),
+      })
+    }
+  }
+
   // Sheet riwayat khusus penerima ini, dibuka dari tombol Riwayat.
   if (historyOpen && !delivery && allowHistory) {
     const filteredHistory = sorted.filter(
@@ -89,7 +121,7 @@ export default function RecipientDetailSheet({
       <Sheet
         open={open}
         title={`Riwayat pesanan ${recipient.name}`}
-        onClose={onClose}
+        onClose={handleClose}
       >
         <div className="detail">
           <button
@@ -206,7 +238,7 @@ export default function RecipientDetailSheet({
     <Sheet
       open={open}
       title={delivery ? 'Antar ke penerima' : 'Data penerima'}
-      onClose={onClose}
+      onClose={handleClose}
     >
       <div className="detail">
         <div className="detail-head">
@@ -341,7 +373,12 @@ export default function RecipientDetailSheet({
                 ekspor CSV, dan tidak ditampilkan ke penerima.
               </p>
               <div className="private-note-actions">
-                {noteSaved && !noteDirty ? (
+                {noteDirty ? (
+                  <span className="field-hint note-unsaved" role="status">
+                    Belum tersimpan. Tersimpan otomatis saat keluar dari
+                    kolom ini.
+                  </span>
+                ) : noteSaved ? (
                   <span className="field-hint" role="status">
                     Catatan tersimpan.
                   </span>
@@ -442,40 +479,21 @@ export default function RecipientDetailSheet({
               <Icon name="edit" size={17} />
               Ubah
             </button>
-            {archived ? (
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => onUpdate?.(recipient.id, { archivedAt: null })}
-              >
-                <Icon name="refresh" size={17} />
-                Pulihkan
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `Arsipkan "${recipient.name}"? Penerima disembunyikan dari daftar utama, riwayat tetap tersimpan dan bisa dipulihkan.`,
-                    )
-                  ) {
-                    onUpdate?.(recipient.id, { archivedAt: Date.now() })
-                  }
-                }}
-              >
-                <Icon name="archive" size={17} />
-                Arsipkan
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={handleArchiveToggle}
+            >
+              <Icon name={archived ? 'refresh' : 'archive'} size={17} />
+              {archived ? 'Pulihkan' : 'Arsipkan'}
+            </button>
             <button
               type="button"
               className="btn btn--danger-ghost"
               onClick={() => {
                 if (
                   window.confirm(
-                    `Hapus data penerima "${recipient.name}"? Riwayat paket tetap tersimpan.`,
+                    `Hapus data penerima "${recipient.name}"? Galeri foto, catatan pribadi, dan penilaian ikut hilang. Paket lama tetap ada tanpa tautan penerima.`,
                   )
                 ) {
                   onDelete(recipient.id)

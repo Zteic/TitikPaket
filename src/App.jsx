@@ -14,7 +14,15 @@ import { useToast } from './context/toastContext'
 import { STATUS } from './lib/constants'
 import { recipientKey } from './lib/recipient'
 import { aggregateRating } from './lib/rating'
-import { removeProof, removeRecipientPhoto, saveRecipientPhotos } from './lib/proofs'
+import {
+  loadProof,
+  loadRecipientPhotos,
+  removeProof,
+  removeRecipientPhoto,
+  saveProof,
+  saveRecipientPhotos,
+} from './lib/proofs'
+import { mergePhotoGallery, mergeRecipientUpdate } from './lib/uxSafety'
 import { todayKey } from './lib/schedule'
 import {
   backupMeta,
@@ -35,7 +43,10 @@ export default function App() {
     recipients,
     myPos,
     migrationCount,
-    restorePackage,
+    storageError,
+    retryStorage,
+    restorePackageSnapshot,
+    restoreRecipientSnapshot,
     updatePackage,
     removePackage,
     setStatus,
@@ -71,6 +82,8 @@ export default function App() {
   const [packageDatePreset, setPackageDatePreset] = useState(null)
   const [routeFocus, setRouteFocus] = useState(null)
   const [labelScanOpen, setLabelScanOpen] = useState(false)
+  const [moveReturn, setMoveReturn] = useState(null)
+  const [focusTarget, setFocusTarget] = useState(null)
   const migrationNotified = useRef(false)
 
   useEffect(() => {
@@ -104,6 +117,13 @@ export default function App() {
   )
 
   const formInitial = useMemo(() => {
+    if (!form) return null
+    if (form.draftValues) return form.draftValues
+    if (form.mode === 'add') return form.draft
+    return packages.find((pkg) => pkg.id === form.id) || null
+  }, [form, packages])
+
+  const formBaseline = useMemo(() => {
     if (!form) return null
     if (form.mode === 'add') return form.draft
     return packages.find((pkg) => pkg.id === form.id) || null
@@ -177,6 +197,20 @@ export default function App() {
     setCrosshair(false)
   }
 
+  // Pin target selalu tampil di Peta walau filter hari ini aktif.
+  const showPinTarget = (pinId, name, point, zoom = 16) => {
+    const target = {
+      pinId,
+      name,
+      lat: point.lat,
+      lng: point.lng,
+      zoom,
+      ts: Date.now(),
+    }
+    setFocus(target)
+    setFocusTarget(target)
+  }
+
   const openDetail = (pkgOrId) => {
     if (movingId || pickingRecipient) return
     const id = typeof pkgOrId === 'string' ? pkgOrId : pkgOrId?.id
@@ -213,127 +247,193 @@ export default function App() {
     setDraftPoint({ lat, lng })
   }
 
-  const handleConfirmDraft = () => {
-    if (!draftPoint) return
-    const point = { lat: draftPoint.lat, lng: draftPoint.lng }
-
+  const returnToFormAfterPick = (point, message) => {
     if (pickingRecipient && recipientForm) {
-      setRecipientForm((prev) =>
-        prev ? { ...prev, data: { ...prev.data, ...point } } : prev,
-      )
+      if (point) {
+        setRecipientForm((prev) =>
+          prev ? { ...prev, data: { ...prev.data, ...point } } : prev,
+        )
+      }
       setPickingRecipient(false)
       clearDraft()
       setTab('recipients')
-      notify('Lokasi penerima dipilih.')
-      return
+      notify(message)
+      return true
     }
-
-    if (movingId) {
-      const moved = packages.find((pkg) => pkg.id === movingId)
-      updatePackage(movingId, point)
-      if (moved?.recipientId) {
-        updateRecipient(moved.recipientId, point)
-      }
-      setForm({ mode: 'edit', id: movingId })
+    if (movingId && moveReturn) {
+      setForm({
+        ...moveReturn,
+        draftValues: point
+          ? { ...moveReturn.draftValues, ...point }
+          : moveReturn.draftValues,
+      })
+      setMoveReturn(null)
       setMovingId(null)
       clearDraft()
       setTab('map')
-      notify('Lokasi pin diperbarui.')
+      notify(message)
+      return true
+    }
+    return false
+  }
+
+  const handleConfirmDraft = () => {
+    if (!draftPoint) return
+    const point = { lat: draftPoint.lat, lng: draftPoint.lng }
+    if (
+      returnToFormAfterPick(
+        point,
+        'Titik dipilih, tersimpan setelah menekan Simpan.',
+      )
+    ) {
       return
     }
-
     clearDraft()
     openAdd(point)
   }
 
   const handleCancelDraft = () => {
-    clearDraft()
-  }
-
-  const handleCancelMove = () => {
-    setMovingId(null)
-    clearDraft()
-  }
-
-  const handleCancelPickRecipient = () => {
-    setPickingRecipient(false)
-    clearDraft()
-    setTab('recipients')
-  }
-
-  const applyRecipientPhotoChange = (recipientId, photoChange) => {
-    if (!recipientId || !photoChange) return
-    const run = async () => {
-      try {
-        if (photoChange.type === 'set') {
-          await saveRecipientPhotos(recipientId, photoChange.blobs || [])
-          notify(
-            photoChange.blobs?.length
-              ? 'Foto penerima disimpan.'
-              : 'Foto penerima dihapus.',
-          )
-        } else if (photoChange.type === 'remove') {
-          await removeRecipientPhoto(recipientId)
-          notify('Foto penerima dihapus.')
-        }
-      } catch (error) {
-        notify(error.message || 'Foto penerima gagal disimpan.', 'error')
-      }
+    if (
+      returnToFormAfterPick(
+        null,
+        'Pindah pin dibatalkan, isian form tetap utuh.',
+      )
+    ) {
+      return
     }
-    run()
+    clearDraft()
   }
 
-  const handleSubmitPackage = (data, photoChange) => {
+  const handleCancelMove = handleCancelDraft
+  const handleCancelPickRecipient = handleCancelDraft
+
+  // Foto dari form pin baru ditambahkan ke galeri lama, bukan
+  // mengganti seluruhnya. Mengembalikan hasil supaya toast jujur.
+  const applyPhotoAdditions = async (recipientId, blobs) => {
+    if (!recipientId || !blobs?.length) return { ok: true, skipped: 0 }
+    try {
+      const current = await loadRecipientPhotos(recipientId)
+      const merged = mergePhotoGallery(current, blobs)
+      await saveRecipientPhotos(recipientId, merged.photos)
+      return { ok: true, skipped: merged.skipped, full: merged.full }
+    } catch (error) {
+      return { ok: false, error }
+    }
+  }
+
+  const handleSubmitPackage = async (data, photoChange, options = {}) => {
     if (!form) return
     if (form.mode === 'add') {
       const key = recipientKey(data)
       const existing = recipients.find((item) => recipientKey(item) === key)
-      let recipientId = existing?.id || null
-      if (existing) {
-        // Pin baru untuk penerima terarsip = aktif lagi, pulihkan otomatis.
-        updateRecipient(existing.id, { ...data, archivedAt: null })
-      } else {
-        const created = addRecipient(data)
-        recipientId = created?.id || null
+      if (existing && options.updateRecipient === false) {
+        setForm(null)
+        setTab('map')
+        showPinTarget(existing.id, existing.name, existing)
+        notify(`Pin ${existing.name} ditampilkan di peta. Data lama tidak diubah.`)
+        return
       }
-      applyRecipientPhotoChange(recipientId, photoChange)
+      let recipientId = existing?.id || null
+      let createdRecipient = null
+      const existingIndex = existing
+        ? recipients.findIndex((item) => item.id === existing.id)
+        : -1
+      let previousPhotos = []
+      if (existing) {
+        try {
+          previousPhotos = await loadRecipientPhotos(existing.id)
+        } catch {
+          previousPhotos = []
+        }
+        updateRecipient(existing.id, mergeRecipientUpdate(existing, data))
+      } else {
+        createdRecipient = addRecipient(data)
+        recipientId = createdRecipient?.id || null
+      }
+      const photoResult = await applyPhotoAdditions(
+        recipientId,
+        photoChange?.blobs,
+      )
       setForm(null)
       setTab('map')
-      setFocus({ lat: data.lat, lng: data.lng, zoom: 16, ts: Date.now() })
-      notify(
-        existing?.archivedAt
-          ? 'Penerima dipulihkan dari arsip dan datanya diperbarui.'
-          : existing
-            ? 'Data penerima diperbarui dari pin.'
-            : 'Pin disimpan di data penerima.',
-      )
+      if (recipientId) showPinTarget(recipientId, data.name, data)
+      const baseMessage = existing?.archivedAt
+        ? 'Penerima dipulihkan dari arsip dan datanya diperbarui.'
+        : existing
+          ? 'Data penerima diperbarui dari pin.'
+          : 'Pin disimpan di data penerima.'
+      if (!photoResult.ok) {
+        notify(
+          'Pin tersimpan, tetapi foto gagal disimpan di perangkat. Penyimpanan mungkin penuh.',
+          'error',
+        )
+        return
+      }
+      const skippedNote = photoResult.skipped
+        ? ` ${photoResult.skipped} foto tidak ditambahkan karena galeri sudah penuh (maks 5).`
+        : ''
+      notify(`${baseMessage} Pin ${data.name} ditampilkan di peta.${skippedNote}`, 'default', {
+        label: 'Urungkan',
+        onClick: () => {
+          if (existing) {
+            restoreRecipientSnapshot(existing, existingIndex)
+            saveRecipientPhotos(existing.id, previousPhotos).catch(() => {})
+          } else if (createdRecipient) {
+            removeRecipient(createdRecipient.id)
+            removeRecipientPhoto(createdRecipient.id).catch(() => {})
+          }
+        },
+      })
       return
     }
+    const snapshot = packages.find((pkg) => pkg.id === form.id)
+    const snapshotIndex = packages.findIndex((pkg) => pkg.id === form.id)
     updatePackage(form.id, data)
     setForm(null)
-    notify('Paket diperbarui.')
+    notify('Paket diperbarui.', 'default', {
+      label: 'Urungkan',
+      onClick: () => snapshot && restorePackageSnapshot(snapshot, snapshotIndex),
+    })
   }
 
-  const handleSaveLabelScan = (data) => {
+  const handleSaveLabelScan = (data, options = {}) => {
     const key = recipientKey(data)
     const existing =
       recipients.find((item) => item.id === data.existingId) ||
       recipients.find((item) => recipientKey(item) === key)
     let recipientId = existing?.id || null
-    const recipientData = {
-      name: data.name,
-      phone: data.phone,
-      address: data.address,
-      note: existing?.note || '',
-      lat: data.lat,
-      lng: data.lng,
-      archivedAt: null,
-    }
+    let createdRecipient = null
+    const existingIndex = existing
+      ? recipients.findIndex((item) => item.id === existing.id)
+      : -1
     if (existing) {
-      updateRecipient(existing.id, recipientData)
+      if (options.updateRecipient === false) {
+        if (existing.archivedAt) {
+          updateRecipient(existing.id, { archivedAt: null })
+        }
+      } else {
+        updateRecipient(
+          existing.id,
+          mergeRecipientUpdate(existing, {
+            name: data.name,
+            phone: data.phone,
+            address: data.address,
+            lat: data.lat,
+            lng: data.lng,
+          }),
+        )
+      }
     } else {
-      const created = addRecipient(recipientData)
-      recipientId = created?.id || null
+      createdRecipient = addRecipient({
+        name: data.name,
+        phone: data.phone,
+        address: data.address,
+        note: '',
+        lat: data.lat,
+        lng: data.lng,
+        archivedAt: null,
+      })
+      recipientId = createdRecipient?.id || null
     }
     const createdPackage = addPackage({
       name: data.name,
@@ -357,31 +457,73 @@ export default function App() {
       existing?.archivedAt
         ? 'Paket tersimpan dan penerima dipulihkan dari arsip.'
         : 'Paket dari foto resi tersimpan.',
+      'default',
+      {
+        label: 'Urungkan',
+        onClick: () => {
+          removePackage(createdPackage.id)
+          if (existing) restoreRecipientSnapshot(existing, existingIndex)
+          else if (createdRecipient) removeRecipient(createdRecipient.id)
+        },
+      },
     )
     return true
   }
 
-  const handleMovePin = () => {
-    if (!form || form.mode !== 'edit') return
-    const id = form.id
+  const handleMovePin = (values) => {
+    if (!form) return
+    setMoveReturn({ ...form, draftValues: values })
     setForm(null)
     setPackageDatePreset(null)
     setRouteFocus(null)
     setTab('map')
-    setMovingId(id)
-    notify('Tap peta untuk memindahkan pin.')
+    setMovingId(form.mode === 'edit' ? form.id : 'add-pin')
+    setDraftPoint(
+      values && Number.isFinite(values.lat)
+        ? { lat: values.lat, lng: values.lng }
+        : null,
+    )
+    notify('Tap peta untuk memindahkan pin. Isian form tetap tersimpan sebagai draft.')
   }
 
-  const handleDeletePackage = (id) => {
+  const handleDeletePackage = async (id) => {
+    const snapshot = packages.find((pkg) => pkg.id === id)
+    const snapshotIndex = packages.findIndex((pkg) => pkg.id === id)
+    let proofBlob = null
+    try {
+      proofBlob = await loadProof(id)
+    } catch {
+      proofBlob = null
+    }
     removePackage(id)
     removeProof(id).catch(() => {})
     setDetailId(null)
-    notify('Paket dihapus.')
+    notify(
+      `Paket ${snapshot?.name || ''} dihapus beserta riwayat, penilaian, dan foto buktinya.`,
+      'default',
+      {
+        label: 'Urungkan',
+        onClick: () => {
+          if (snapshot) restorePackageSnapshot(snapshot, snapshotIndex)
+          if (proofBlob) saveProof(id, proofBlob).catch(() => {})
+        },
+      },
+    )
   }
 
   const handleStatusChange = (id, status) => {
+    const snapshot = packages.find((pkg) => pkg.id === id)
+    const snapshotIndex = packages.findIndex((pkg) => pkg.id === id)
     setStatus(id, status)
-    notify(`Status diubah: ${STATUS[status]?.label.toLowerCase() || status}.`)
+    notify(
+      `Status diubah: ${STATUS[status]?.label.toLowerCase() || status}.`,
+      'default',
+      {
+        label: 'Urungkan',
+        onClick: () =>
+          snapshot && restorePackageSnapshot(snapshot, snapshotIndex),
+      },
+    )
   }
 
   const handleShowOnMap = (pkg) => {
@@ -389,7 +531,8 @@ export default function App() {
     setPackageDatePreset(null)
     setRouteFocus(null)
     setTab('map')
-    setFocus({ lat: pkg.lat, lng: pkg.lng, zoom: 17, ts: Date.now() })
+    showPinTarget(pkg.recipientId || pkg.id, pkg.name, pkg, 17)
+    notify(`Pin ${pkg.name} ditampilkan di peta.`)
   }
 
   const handleStartNavigation = (target) => {
@@ -401,11 +544,24 @@ export default function App() {
     closeSheets()
     setRouteFocus(null)
     setNavigationRecipient(null)
-    if (pkg.status === 'pending') {
+    const wasPending = pkg.status === 'pending'
+    const snapshotIndex = packages.findIndex((item) => item.id === pkg.id)
+    if (wasPending) {
       setStatus(pkg.id, 'delivering')
     }
     setNavigationId(pkg.id)
-    notify('Navigasi dimulai. Ikuti petunjuk arah.')
+    notify(
+      wasPending
+        ? 'Navigasi dimulai. Status menjadi Sedang diantar.'
+        : 'Navigasi dimulai. Ikuti petunjuk arah.',
+      'default',
+      wasPending
+        ? {
+            label: 'Urungkan status',
+            onClick: () => restorePackageSnapshot(pkg, snapshotIndex),
+          }
+        : null,
+    )
   }
 
   // Navigasi internal adalah aksi utama di semua titik masuk. Bila
@@ -469,8 +625,15 @@ export default function App() {
   }
 
   const handleTabChange = (next) => {
-    if (movingId) setMovingId(null)
-    if (pickingRecipient && next !== 'map') setPickingRecipient(false)
+    // Pindah tab saat memilih titik sama dengan batal: kembali ke form
+    // asal dengan draft utuh, bukan membuang isian.
+    if ((movingId && moveReturn) || (pickingRecipient && recipientForm)) {
+      returnToFormAfterPick(
+        null,
+        'Pindah pin dibatalkan, isian form tetap utuh.',
+      )
+      return
+    }
     // Mengetuk tab mana pun, termasuk Dashboard, kembali ke halaman
     // utama tab itu dan menutup subview rute.
     setRouteOpen(false)
@@ -493,35 +656,88 @@ export default function App() {
 
   const openEditRecipient = (recipient) => {
     closeSheets()
-    setRecipientForm({
-      id: recipient.id,
-      data: {
-        name: recipient.name,
-        phone: recipient.phone,
-        address: recipient.address,
-        note: recipient.note,
-        lat: recipient.lat,
-        lng: recipient.lng,
+    const data = {
+      name: recipient.name,
+      phone: recipient.phone,
+      address: recipient.address,
+      note: recipient.note,
+      lat: recipient.lat,
+      lng: recipient.lng,
+    }
+    setRecipientForm({ id: recipient.id, data, baseline: data })
+  }
+
+  const handleSaveRecipient = async (data, photoChange) => {
+    if (!recipientForm) return
+    const id = recipientForm.id
+    const snapshot = recipients.find((item) => item.id === id)
+    const snapshotIndex = recipients.findIndex((item) => item.id === id)
+    let previousPhotos = null
+    if (photoChange) {
+      try {
+        previousPhotos = await loadRecipientPhotos(id)
+      } catch {
+        previousPhotos = null
+      }
+    }
+    updateRecipient(id, data)
+    let photoOk = true
+    if (photoChange?.type === 'set') {
+      try {
+        await saveRecipientPhotos(id, photoChange.blobs || [])
+      } catch {
+        photoOk = false
+      }
+    }
+    setRecipientForm(null)
+    setRecipientDetailMode('detail')
+    setRecipientDetailId(id)
+    if (!photoOk) {
+      notify(
+        'Data penerima diperbarui, tetapi foto gagal disimpan di perangkat. Penyimpanan mungkin penuh.',
+        'error',
+      )
+      return
+    }
+    notify('Data penerima diperbarui.', 'default', {
+      label: 'Urungkan',
+      onClick: () => {
+        if (snapshot) restoreRecipientSnapshot(snapshot, snapshotIndex)
+        if (previousPhotos) {
+          saveRecipientPhotos(id, previousPhotos).catch(() => {})
+        }
       },
     })
   }
 
-  const handleSaveRecipient = (data, photoChange) => {
-    if (!recipientForm) return
-    updateRecipient(recipientForm.id, data)
-    const id = recipientForm.id
-    applyRecipientPhotoChange(id, photoChange)
-    setRecipientForm(null)
-    setRecipientDetailMode('detail')
-    setRecipientDetailId(id)
-    notify('Data penerima diperbarui.')
-  }
-
-  const handleDeleteRecipient = (id) => {
+  const handleDeleteRecipient = async (id) => {
+    const snapshot = recipients.find((item) => item.id === id)
+    const snapshotIndex = recipients.findIndex((item) => item.id === id)
+    const linkedIds = packages
+      .filter((pkg) => pkg.recipientId === id)
+      .map((pkg) => pkg.id)
+    let photos = []
+    try {
+      photos = await loadRecipientPhotos(id)
+    } catch {
+      photos = []
+    }
     removeRecipient(id)
     removeRecipientPhoto(id).catch(() => {})
     setRecipientDetailId(null)
-    notify('Data penerima dihapus. Riwayat paket tetap tersimpan.')
+    notify(
+      `Data penerima ${snapshot?.name || ''} dihapus beserta galeri foto, catatan pribadi, dan penilaian. Paket lama tetap ada tanpa tautan penerima.`,
+      'default',
+      {
+        label: 'Urungkan',
+        onClick: () => {
+          if (snapshot) {
+            restoreRecipientSnapshot(snapshot, snapshotIndex, linkedIds)
+          }
+          if (photos.length) saveRecipientPhotos(id, photos).catch(() => {})
+        },
+      },
+    )
   }
 
   const handleOpenGuide = () => {
@@ -541,29 +757,46 @@ export default function App() {
     clearDraft()
     setPackageDatePreset(null)
     setTab('map')
-    notify('Tap peta untuk memilih lokasi penerima.')
+    notify('Tap peta untuk memilih lokasi penerima. Isian form tetap tersimpan sebagai draft.')
   }
 
   const handleEnsureDeliveries = (target) => {
     const list = Array.isArray(target) ? target : target ? [target] : []
     if (!list.length) return
-    // Paket baru untuk penerima terarsip memulihkannya otomatis.
     const restored = list.filter((item) => item.archivedAt)
     restored.forEach((item) => updateRecipient(item.id, { archivedAt: null }))
     const result = ensureTodayDeliveries(list)
     setRecipientDetailId(null)
+    const undo = {
+      label: 'Urungkan',
+      onClick: () => {
+        ;(result.additions || []).forEach((pkg) => removePackage(pkg.id))
+        restored.forEach((item) =>
+          updateRecipient(item.id, { archivedAt: item.archivedAt }),
+        )
+      },
+    }
+    const restoredNote = restored.length
+      ? ` ${restored.length} penerima dipulihkan dari arsip.`
+      : ''
     if (result.created && result.existing) {
       notify(
-        `${result.created} paket ditambahkan, ${result.existing} sudah ada di daftar hari ini.`,
+        `${result.created} paket ditambahkan, ${result.existing} sudah ada di daftar hari ini.${restoredNote}`,
+        'default',
+        undo,
       )
     } else if (result.created) {
-      notify(`${result.created} paket masuk daftar pengantaran hari ini.`)
+      notify(
+        `${result.created} paket masuk daftar pengantaran hari ini.${restoredNote}`,
+        'default',
+        undo,
+      )
     } else {
       notify('Semua penerima sudah masuk daftar hari ini.')
     }
   }
 
-  const handleCancelDelivery = (pkg) => {
+  const handleCancelDelivery = async (pkg) => {
     if (
       !pkg ||
       pkg.status === 'delivered' ||
@@ -572,10 +805,21 @@ export default function App() {
     ) {
       return
     }
+    const snapshotIndex = packages.findIndex((item) => item.id === pkg.id)
+    let proofBlob = null
+    try {
+      proofBlob = await loadProof(pkg.id)
+    } catch {
+      proofBlob = null
+    }
     removePackage(pkg.id)
+    removeProof(pkg.id).catch(() => {})
     notify(`Pengiriman ${pkg.name} dibatalkan.`, 'default', {
       label: 'Urungkan',
-      onClick: () => restorePackage(pkg),
+      onClick: () => {
+        restorePackageSnapshot(pkg, snapshotIndex)
+        if (proofBlob) saveProof(pkg.id, proofBlob).catch(() => {})
+      },
     })
   }
 
@@ -591,7 +835,8 @@ export default function App() {
     setRecipientDetailId(null)
     setPackageDatePreset(null)
     setTab('map')
-    setFocus({ lat: recipient.lat, lng: recipient.lng, zoom: 17, ts: Date.now() })
+    showPinTarget(recipient.id, recipient.name, recipient, 17)
+    notify(`Pin ${recipient.name} ditampilkan di peta.`)
   }
 
   const handleOpenRecipientFromPackage = (id) => {
@@ -603,6 +848,22 @@ export default function App() {
     setRecipientHistoryAccess(false)
     setRecipientDetailId(id)
   }
+
+  const storageBanner = storageError ? (
+    <div className="storage-banner" role="alert">
+      <Icon name="alert" size={18} />
+      <span>{storageError.message}</span>
+      <button
+        type="button"
+        className="btn btn--accent btn--sm"
+        onClick={() => {
+          if (retryStorage()) notify('Data berhasil tersimpan di perangkat.')
+        }}
+      >
+        Coba simpan lagi
+      </button>
+    </div>
+  ) : null
 
   if (navigationPkg || navigationRecipient) {
     const destinationOnly = !navigationPkg
@@ -619,6 +880,7 @@ export default function App() {
     }
     return (
       <div className="app app--nav">
+        {storageBanner}
         <NavigationPage
           key={navPkg.id}
           pkg={navPkg}
@@ -651,6 +913,7 @@ export default function App() {
           <Icon name="settings" size={21} />
         </button>
       </header>
+      {storageBanner}
 
       <main className="app-main">
         {tab === 'dashboard' && routeOpen ? (
@@ -670,6 +933,7 @@ export default function App() {
             {tab === 'map' ? (
               <MapPage
                 focus={focus}
+                focusTarget={focusTarget}
                 movingId={movingId}
                 selectedId={detailId || recipientDetailId}
                 pickingRecipient={pickingRecipient}
@@ -768,19 +1032,21 @@ export default function App() {
           open
           mode={form.mode}
           initial={formInitial}
+          baseline={formBaseline}
           recipient={formRecipient}
           recipients={recipients}
           onClose={() => setForm(null)}
           onSubmit={handleSubmitPackage}
-          onMovePin={form.mode === 'edit' ? handleMovePin : undefined}
+          onMovePin={handleMovePin}
         />
       ) : null}
 
       {recipientForm && !pickingRecipient ? (
         <RecipientForm
-          key={`edit-${recipientForm.id}-${recipientForm.data.lat}-${recipientForm.data.lng}`}
+          key={`edit-${recipientForm.id}`}
           open
           initial={recipientForm.data}
+          baseline={recipientForm.baseline}
           recipientId={recipientForm.id}
           recipients={recipients}
           onClose={() => setRecipientForm(null)}

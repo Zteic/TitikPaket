@@ -15,11 +15,11 @@ import {
   saveRecipients,
   saveSettings,
 } from '../lib/storage'
-import { clearProofs, clearRecipientPhotos } from '../lib/proofs'
 import { todayKey } from '../lib/schedule'
 import { buildTodayDeliveries } from '../lib/deliveries'
 import { reschedulePatch, withAttempt } from '../lib/attempts'
 import { nowIso } from '../lib/utils'
+import { restoreSnapshotItem } from '../lib/uxSafety'
 import PackagesContext from './packagesContext'
 
 export default function PackagesProvider({ children }) {
@@ -29,6 +29,9 @@ export default function PackagesProvider({ children }) {
   const [settings, setSettings] = useState(() => loadSettings())
   const [myPos, setMyPos] = useState(null)
   const [locating, setLocating] = useState(false)
+  // Peringatan persisten bila penulisan penyimpanan lokal gagal.
+  const [storageError, setStorageError] = useState(null)
+  const dataRef = useRef({ packages, recipients, settings })
   const mounted = useRef(true)
   const migrationCount = initialData.migratedCount
 
@@ -40,17 +43,60 @@ export default function PackagesProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    savePackages(packages)
-  }, [packages])
+    dataRef.current = { packages, recipients, settings }
+  }, [packages, recipients, settings])
+
+  const reportSave = useCallback((result, label) => {
+    if (result?.ok) {
+      queueMicrotask(() =>
+        setStorageError((prev) => {
+          if (prev?.label === label) {
+            window.dispatchEvent(
+              new CustomEvent('titikpaket-storage', { detail: { ok: true } }),
+            )
+            return null
+          }
+          return prev
+        }),
+      )
+      return true
+    }
+    window.dispatchEvent(
+      new CustomEvent('titikpaket-storage', { detail: { ok: false } }),
+    )
+    queueMicrotask(() =>
+      setStorageError({
+        label,
+        message: `Data ${label} belum tersimpan di perangkat. Penyimpanan mungkin penuh atau diblokir browser. Jangan tutup aplikasi dulu: buat backup dari Pengaturan, kosongkan ruang penyimpanan, lalu tekan Coba simpan lagi.`,
+        at: Date.now(),
+      }),
+    )
+    return false
+  }, [])
 
   useEffect(() => {
-    saveRecipients(recipients)
-  }, [recipients])
+    reportSave(savePackages(packages), 'paket')
+  }, [packages, reportSave])
 
   useEffect(() => {
-    saveSettings(settings)
+    reportSave(saveRecipients(recipients), 'penerima')
+  }, [recipients, reportSave])
+
+  useEffect(() => {
+    reportSave(saveSettings(settings), 'pengaturan')
     applyDisplaySettings(settings)
-  }, [settings])
+  }, [settings, reportSave])
+
+  const retryStorage = useCallback(() => {
+    const current = dataRef.current
+    const results = [
+      reportSave(savePackages(current.packages), 'paket'),
+      reportSave(saveRecipients(current.recipients), 'penerima'),
+      reportSave(saveSettings(current.settings), 'pengaturan'),
+    ]
+    if (results.every(Boolean)) setStorageError(null)
+    return results.every(Boolean)
+  }, [reportSave])
 
   const addPackage = useCallback((data) => {
     const normalized = normalizePackage({ ...data, createdAt: nowIso() })
@@ -69,6 +115,33 @@ export default function PackagesProvider({ children }) {
     )
     return normalized
   }, [])
+
+  // Pulihkan snapshot paket persis seperti sebelum aksi (Urungkan),
+  // termasuk status, riwayat percobaan, dan penilaian.
+  const restorePackageSnapshot = useCallback((snapshot, index = 0) => {
+    const normalized = normalizePackage(snapshot)
+    if (!normalized) return null
+    setPackages((prev) => restoreSnapshotItem(prev, normalized, index))
+    return normalized
+  }, [])
+
+  const restoreRecipientSnapshot = useCallback(
+    (snapshot, index = 0, linkedPackageIds = null) => {
+      const normalized = normalizeRecipient(snapshot)
+      if (!normalized) return null
+      setRecipients((prev) => restoreSnapshotItem(prev, normalized, index))
+      if (Array.isArray(linkedPackageIds) && linkedPackageIds.length) {
+        const ids = new Set(linkedPackageIds)
+        setPackages((prev) =>
+          prev.map((pkg) =>
+            ids.has(pkg.id) ? { ...pkg, recipientId: normalized.id } : pkg,
+          ),
+        )
+      }
+      return normalized
+    },
+    [],
+  )
 
   const updatePackage = useCallback((id, patch) => {
     setPackages((prev) =>
@@ -132,6 +205,16 @@ export default function PackagesProvider({ children }) {
     )
   }, [])
 
+  const setDeliveryOrders = useCallback((ordersById) => {
+    setPackages((prev) =>
+      prev.map((pkg) =>
+        Object.prototype.hasOwnProperty.call(ordersById, pkg.id)
+          ? { ...pkg, deliveryOrder: ordersById[pkg.id] }
+          : pkg,
+      ),
+    )
+  }, [])
+
   const addRecipient = useCallback((data) => {
     const normalized = normalizeRecipient({ ...data, createdAt: nowIso() })
     if (!normalized) return null
@@ -174,7 +257,7 @@ export default function PackagesProvider({ children }) {
       if (additions.length) {
         setPackages((prev) => [...additions, ...prev])
       }
-      return { created: additions.length, existing }
+      return { created: additions.length, existing, additions }
     },
     [packages],
   )
@@ -182,15 +265,11 @@ export default function PackagesProvider({ children }) {
   const replaceAll = useCallback((list, recipientList = []) => {
     setPackages(list.map(normalizePackage).filter(Boolean))
     setRecipients(recipientList.map(normalizeRecipient).filter(Boolean))
-    clearRecipientPhotos().catch(() => {})
-    clearProofs().catch(() => {})
   }, [])
 
   const clearAll = useCallback(() => {
     setPackages([])
     setRecipients([])
-    clearRecipientPhotos().catch(() => {})
-    clearProofs().catch(() => {})
   }, [])
 
   const setStartPoint = useCallback((point) => {
@@ -256,15 +335,20 @@ export default function PackagesProvider({ children }) {
       settings,
       myPos,
       locating,
+      storageError,
+      retryStorage,
       migrationCount,
       addPackage,
       restorePackage,
+      restorePackageSnapshot,
+      restoreRecipientSnapshot,
       updatePackage,
       removePackage,
       setStatus,
       reschedulePackage,
       setDeliverySequence,
       resetDeliverySequence,
+      setDeliveryOrders,
       addRecipient,
       updateRecipient,
       removeRecipient,
@@ -283,15 +367,20 @@ export default function PackagesProvider({ children }) {
       settings,
       myPos,
       locating,
+      storageError,
+      retryStorage,
       migrationCount,
       addPackage,
       restorePackage,
+      restorePackageSnapshot,
+      restoreRecipientSnapshot,
       updatePackage,
       removePackage,
       setStatus,
       reschedulePackage,
       setDeliverySequence,
       resetDeliverySequence,
+      setDeliveryOrders,
       addRecipient,
       updateRecipient,
       removeRecipient,

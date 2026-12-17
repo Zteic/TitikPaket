@@ -139,6 +139,48 @@ export function clearRecipientPhotos() {
   return clearBlobStore(RECIPIENT_STORE, 'Gagal menghapus foto penerima.')
 }
 
+async function getAllEntries(storeName, errorMessage) {
+  const db = await getDb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly')
+    const store = tx.objectStore(storeName)
+    const keysRequest = store.getAllKeys()
+    const valuesRequest = store.getAll()
+    tx.oncomplete = () => {
+      const entries = {}
+      ;(keysRequest.result || []).forEach((key, index) => {
+        entries[key] = valuesRequest.result?.[index]
+      })
+      resolve(entries)
+    }
+    tx.onerror = () => reject(tx.error || new Error(errorMessage))
+  })
+}
+
+// Snapshot seluruh foto untuk Urungkan impor backup dan hapus semua
+// data, supaya foto ikut pulih utuh.
+export async function loadAllPhotos() {
+  const [proofs, recipientPhotos] = await Promise.all([
+    getAllEntries(PROOF_STORE, 'Gagal memuat foto bukti.'),
+    getAllEntries(RECIPIENT_STORE, 'Gagal memuat foto penerima.'),
+  ])
+  return { proofs, recipientPhotos }
+}
+
+export async function restoreAllPhotos(snapshot) {
+  await clearProofs()
+  await clearRecipientPhotos()
+  const proofEntries = Object.entries(snapshot?.proofs || {})
+  for (const [key, blob] of proofEntries) {
+    if (blob instanceof Blob) await saveProof(key, blob)
+  }
+  const recipientEntries = Object.entries(snapshot?.recipientPhotos || {})
+  for (const [key, value] of recipientEntries) {
+    const photos = normalizeRecipientPhotos(value)
+    if (photos.length) await saveRecipientPhotos(key, photos)
+  }
+}
+
 function loadImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)

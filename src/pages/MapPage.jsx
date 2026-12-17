@@ -6,11 +6,13 @@ import { useToast } from '../context/toastContext'
 import { DEFAULT_CENTER } from '../lib/constants'
 import { isActiveDelivery, orderDeliveries } from '../lib/geo'
 import { filterPinsByMode, isTodayDelivery } from '../lib/pinFilter'
+import { visiblePinsWithTarget } from '../lib/uxSafety'
 import { todayKey } from '../lib/schedule'
 import { formatCoordinate } from '../lib/utils'
 
 export default function MapPage({
   focus,
+  focusTarget,
   movingId,
   selectedId,
   pickingRecipient,
@@ -34,6 +36,14 @@ export default function MapPage({
   // Setiap membuka Peta, pin pengiriman hari ini yang diutamakan aktif.
   // Pilihan lain hanya berlaku selama berada di tab Peta.
   const [pinFilter, setPinFilter] = useState('today')
+  // Pin target dari simpan pin / Lihat di peta selalu tampil sampai
+  // kurir mengganti mode pin sendiri. Membuka Peta berikutnya kembali
+  // ke default hari ini karena komponen ini dibuat ulang.
+  const [dismissedTargetTs, setDismissedTargetTs] = useState(null)
+  const forcedTarget =
+    focusTarget?.pinId && focusTarget.ts !== dismissedTargetTs
+      ? focusTarget
+      : null
   const today = todayKey()
 
   const orderMaps = useMemo(() => {
@@ -152,13 +162,29 @@ export default function MapPage({
 
   const visiblePins = useMemo(
     () =>
-      filterPinsByMode(pins, pinFilter).map((pin) => ({
+      visiblePinsWithTarget(
+        pins,
+        filterPinsByMode(pins, pinFilter),
+        forcedTarget?.pinId,
+      ).map((pin) => ({
         ...pin,
         status: pinFilter === 'today' ? pin.statusToday : pin.statusAll,
         orderNumber: pin.orderAll,
       })),
-    [pins, pinFilter],
+    [pins, pinFilter, forcedTarget],
   )
+
+  const targetWasHidden =
+    forcedTarget &&
+    !filterPinsByMode(pins, pinFilter).some(
+      (pin) => pin.id === forcedTarget.pinId,
+    ) &&
+    pins.some((pin) => pin.id === forcedTarget.pinId)
+
+  const choosePinFilter = (mode) => {
+    setDismissedTargetTs(focusTarget?.ts ?? null)
+    setPinFilter(mode)
+  }
 
   const orderNumbers = useMemo(
     () =>
@@ -227,7 +253,7 @@ export default function MapPage({
           <button
             type="button"
             className={`map-filter-btn ${pinFilter === 'all' ? 'is-active' : ''}`}
-            onClick={() => setPinFilter('all')}
+            onClick={() => choosePinFilter('all')}
             aria-pressed={pinFilter === 'all'}
             aria-label="Tampilkan semua pin"
             title="Tampilkan semua pin"
@@ -237,7 +263,7 @@ export default function MapPage({
           <button
             type="button"
             className={`map-filter-btn ${pinFilter === 'today' ? 'is-active' : ''}`}
-            onClick={() => setPinFilter('today')}
+            onClick={() => choosePinFilter('today')}
             aria-pressed={pinFilter === 'today'}
             aria-label="Tampilkan pin yang diantar hari ini saja"
             title="Pin antar hari ini saja"
@@ -247,13 +273,20 @@ export default function MapPage({
           <button
             type="button"
             className={`map-filter-btn ${pinFilter === 'none' ? 'is-active' : ''}`}
-            onClick={() => setPinFilter('none')}
+            onClick={() => choosePinFilter('none')}
             aria-pressed={pinFilter === 'none'}
             aria-label="Hilangkan semua pin"
             title="Hilangkan semua pin"
           >
             <Icon name="eyeOff" size={18} />
           </button>
+        </div>
+      ) : null}
+
+      {targetWasHidden && !movingId && !pickingRecipient && !draftPoint ? (
+        <div className="map-target-label" role="status">
+          <Icon name="pin" size={15} />
+          <span>Pin {forcedTarget.name} ditampilkan</span>
         </div>
       ) : null}
 
