@@ -1,1 +1,24 @@
-{"name": "KurirPin — Pin Point Kurir", "short_name": "KurirPin", "description": "Tandai lokasi paket di peta, atur status pengantaran, dan susun rute antar terdekat untuk kurir paket online shop.", "start_url": ".", "display": "standalone", "background_color": "#f4f5f7", "theme_color": "#0f172a", "lang": "id", "scope": ".", "orientation": "portrait", "categories": ["productivity", "navigation"], "icons": [{"src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]}
+{
+  "name": "KurirPin — Pin Point Kurir",
+  "short_name": "KurirPin",
+  "description": "Tandai lokasi paket di peta, atur status pengantaran, dan susun rute antar terdekat untuk kurir paket online shop.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#0f172a",
+  "lang": "id",
+  "scope": ".",
+  "orientation": "portrait",
+  "categories": [
+    "productivity",
+    "navigation"
+  ],
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
