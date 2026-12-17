@@ -13,7 +13,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'KurirPin — Pin Point Kurir',
+        name: 'KurirPin: Pin Point Kurir',
         short_name: 'KurirPin',
         description:
           'Tandai lokasi paket di peta, atur status pengantaran, dan susun rute antar terdekat untuk kurir paket online shop.',
