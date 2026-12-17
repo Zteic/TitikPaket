@@ -1,0 +1,117 @@
+import { STATUS } from './constants'
+import { isActiveDelivery } from './geo'
+import { dateKey, todayKey } from './schedule'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export function buildSevenDayReport(packages, today = todayKey()) {
+  const base = new Date(`${today}T00:00:00`)
+  const days = []
+  let deliveredTotal = 0
+  let failedTotal = 0
+  let returnedTotal = 0
+  let activeTotal = 0
+  let completedTotal = 0
+
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const current = new Date(base.getTime() - offset * DAY_MS)
+    const key = dateKey(current)
+    const items = packages.filter((pkg) => pkg.deliveryDate === key)
+    const delivered = items.filter((pkg) => pkg.status === 'delivered').length
+    const failed = items.filter((pkg) => pkg.status === 'failed').length
+    const returned = items.filter((pkg) => pkg.status === 'returned').length
+    const active = items.filter(isActiveDelivery).length
+    const completed = delivered + failed + returned
+
+    deliveredTotal += delivered
+    failedTotal += failed
+    returnedTotal += returned
+    activeTotal += active
+    completedTotal += completed
+
+    days.push({
+      date: key,
+      total: items.length,
+      delivered,
+      failed,
+      returned,
+      active,
+      completed,
+    })
+  }
+
+  const processed = deliveredTotal + failedTotal + returnedTotal
+  const successRate = processed
+    ? Math.round((deliveredTotal / processed) * 100)
+    : null
+
+  return {
+    days,
+    delivered: deliveredTotal,
+    failed: failedTotal,
+    returned: returnedTotal,
+    active: activeTotal,
+    completed: completedTotal,
+    successRate,
+    maxTotal: days.reduce((max, day) => Math.max(max, day.total), 0),
+  }
+}
+
+export function buildUpcomingSchedule(packages, today = todayKey()) {
+  const groups = new Map()
+  packages.forEach((pkg) => {
+    if (pkg.deliveryDate <= today || !isActiveDelivery(pkg)) return
+    const group = groups.get(pkg.deliveryDate) || {
+      date: pkg.deliveryDate,
+      orders: 0,
+      quantity: 0,
+    }
+    group.orders += 1
+    group.quantity += pkg.quantity || 0
+    groups.set(pkg.deliveryDate, group)
+  })
+  return [...groups.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+function csvCell(value) {
+  const text = String(value ?? '')
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replaceAll('"', '""')}"`
+  }
+  return text
+}
+
+export function buildDeliveriesCsv(packages) {
+  const header = [
+    'Tanggal Kirim',
+    'Nama',
+    'Telepon',
+    'Alamat',
+    'Catatan',
+    'Jumlah Paket',
+    'Status',
+    'Alasan Gagal',
+    'Diperbarui',
+  ]
+  const rows = [...packages]
+    .sort(
+      (a, b) =>
+        a.deliveryDate.localeCompare(b.deliveryDate) ||
+        a.name.localeCompare(b.name, 'id'),
+    )
+    .map((pkg) => [
+      pkg.deliveryDate,
+      pkg.name,
+      pkg.phone,
+      pkg.address,
+      pkg.note,
+      pkg.quantity,
+      STATUS[pkg.status]?.label || pkg.status,
+      pkg.failureReason || '',
+      new Date(pkg.updatedAt).toISOString(),
+    ])
+
+  return [header, ...rows]
+    .map((row) => row.map(csvCell).join(','))
+    .join('\r\n')
+}

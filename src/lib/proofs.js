@@ -1,0 +1,133 @@
+const DB_NAME = 'kurirpin-proofs'
+const PROOF_STORE = 'photos'
+const RECIPIENT_STORE = 'recipientPhotos'
+const DB_VERSION = 2
+
+let dbPromise = null
+
+function getDb() {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(new Error('Penyimpanan foto tidak tersedia di browser ini.'))
+  }
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        if (!db.objectStoreNames.contains(PROOF_STORE)) {
+          db.createObjectStore(PROOF_STORE)
+        }
+        if (!db.objectStoreNames.contains(RECIPIENT_STORE)) {
+          db.createObjectStore(RECIPIENT_STORE)
+        }
+      }
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => {
+        dbPromise = null
+        reject(request.error || new Error('Gagal membuka penyimpanan foto.'))
+      }
+    })
+  }
+  return dbPromise
+}
+
+async function putBlob(storeName, key, blob, errorMessage) {
+  const db = await getDb()
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite')
+    tx.objectStore(storeName).put(blob, key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error || new Error(errorMessage))
+  })
+}
+
+async function getBlob(storeName, key, errorMessage) {
+  const db = await getDb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly')
+    const request = tx.objectStore(storeName).get(key)
+    request.onsuccess = () => resolve(request.result instanceof Blob ? request.result : null)
+    request.onerror = () => reject(request.error || new Error(errorMessage))
+  })
+}
+
+async function removeBlob(storeName, key, errorMessage) {
+  const db = await getDb()
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite')
+    tx.objectStore(storeName).delete(key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error || new Error(errorMessage))
+  })
+}
+
+async function clearBlobStore(storeName, errorMessage) {
+  const db = await getDb()
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite')
+    tx.objectStore(storeName).clear()
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error || new Error(errorMessage))
+  })
+}
+
+export function saveProof(packageId, blob) {
+  return putBlob(PROOF_STORE, packageId, blob, 'Gagal menyimpan foto bukti.')
+}
+
+export function loadProof(packageId) {
+  return getBlob(PROOF_STORE, packageId, 'Gagal memuat foto bukti.')
+}
+
+export function removeProof(packageId) {
+  return removeBlob(PROOF_STORE, packageId, 'Gagal menghapus foto bukti.')
+}
+
+export function saveRecipientPhoto(recipientId, blob) {
+  return putBlob(RECIPIENT_STORE, recipientId, blob, 'Gagal menyimpan foto penerima.')
+}
+
+export function loadRecipientPhoto(recipientId) {
+  return getBlob(RECIPIENT_STORE, recipientId, 'Gagal memuat foto penerima.')
+}
+
+export function removeRecipientPhoto(recipientId) {
+  return removeBlob(RECIPIENT_STORE, recipientId, 'Gagal menghapus foto penerima.')
+}
+
+export function clearRecipientPhotos() {
+  return clearBlobStore(RECIPIENT_STORE, 'Gagal menghapus foto penerima.')
+}
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const image = new Image()
+    image.onload = () => {
+      URL.revokeObjectURL(url)
+      resolve(image)
+    }
+    image.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('Foto tidak dapat dibaca.'))
+    }
+    image.src = url
+  })
+}
+
+export async function compressImage(file, maxSize = 1280, quality = 0.78) {
+  if (!file || !String(file.type || '').startsWith('image/')) {
+    throw new Error('Pilih file gambar untuk foto.')
+  }
+  const image = await loadImage(file)
+  const scale = Math.min(1, maxSize / Math.max(image.width, image.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(image.width * scale))
+  canvas.height = Math.max(1, Math.round(image.height * scale))
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Foto tidak dapat diproses.')
+  context.drawImage(image, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
+  if (!blob) throw new Error('Foto tidak dapat diproses.')
+  return blob
+}

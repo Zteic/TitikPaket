@@ -1,0 +1,339 @@
+import { useMemo, useRef, useState } from 'react'
+import MapView from '../components/MapView'
+import Icon from '../components/Icon'
+import { usePackages } from '../context/packagesContext'
+import { useToast } from '../context/toastContext'
+import { DEFAULT_CENTER } from '../lib/constants'
+import { isActiveDelivery, orderDeliveries } from '../lib/geo'
+import { todayKey } from '../lib/schedule'
+import { formatCoordinate } from '../lib/utils'
+
+export default function MapPage({
+  focus,
+  movingId,
+  selectedId,
+  pickingRecipient,
+  draftPoint,
+  crosshair,
+  onMapClick,
+  onDraftMove,
+  onCrosshairMove,
+  onConfirmDraft,
+  onCancelDraft,
+  onStartCrosshair,
+  onOpenDetail,
+  onOpenRecipientDetail,
+  onCancelMove,
+  onCancelPickRecipient,
+}) {
+  const { packages, recipients, myPos, settings, locating, locate } = usePackages()
+  const { notify } = useToast()
+  const mapRef = useRef(null)
+  const [localFocus, setLocalFocus] = useState(null)
+  const [pinFilter, setPinFilter] = useState('all')
+  const today = todayKey()
+
+  const orderMaps = useMemo(() => {
+    const origin = settings.startPoint || myPos || null
+    const activeToday = packages.filter(
+      (pkg) => pkg.deliveryDate === today && isActiveDelivery(pkg),
+    )
+    const ordered = orderDeliveries(activeToday, origin)
+    const byPackage = new Map(ordered.map((pkg, index) => [pkg.id, index + 1]))
+    const byRecipient = new Map()
+    ordered.forEach((pkg, index) => {
+      if (pkg.recipientId && !byRecipient.has(pkg.recipientId)) {
+        byRecipient.set(pkg.recipientId, index + 1)
+      }
+    })
+    return { byPackage, byRecipient }
+  }, [packages, settings.startPoint, myPos, today])
+
+  const pins = useMemo(() => {
+    const recipientIds = new Set(recipients.map((recipient) => recipient.id))
+    const linkedByRecipient = new Map()
+    packages.forEach((pkg) => {
+      if (!pkg.recipientId || !recipientIds.has(pkg.recipientId)) return
+      if (!linkedByRecipient.has(pkg.recipientId)) {
+        linkedByRecipient.set(pkg.recipientId, [])
+      }
+      linkedByRecipient.get(pkg.recipientId).push(pkg)
+    })
+
+    const recipientPins = recipients.map((recipient) => {
+      const linked = linkedByRecipient.get(recipient.id) || []
+      const activeToday = linked
+        .filter(
+          (pkg) => pkg.deliveryDate === today && isActiveDelivery(pkg),
+        )
+        .sort(
+          (a, b) =>
+            (a.deliveryOrder || Number.MAX_SAFE_INTEGER) -
+              (b.deliveryOrder || Number.MAX_SAFE_INTEGER) ||
+            a.createdAt - b.createdAt,
+        )
+      const activeFuture = linked
+        .filter(
+          (pkg) => pkg.deliveryDate > today && isActiveDelivery(pkg),
+        )
+        .sort(
+          (a, b) =>
+            a.deliveryDate.localeCompare(b.deliveryDate) ||
+            (a.deliveryOrder || Number.MAX_SAFE_INTEGER) -
+              (b.deliveryOrder || Number.MAX_SAFE_INTEGER) ||
+            a.createdAt - b.createdAt,
+        )
+      const todayAny = linked
+        .filter((pkg) => pkg.deliveryDate === today)
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+      const latest = [...linked].sort(
+        (a, b) =>
+          b.deliveryDate.localeCompare(a.deliveryDate) ||
+          b.updatedAt - a.updatedAt,
+      )[0]
+      const upcomingPkg = activeToday[0] || activeFuture[0] || null
+      const allPkg = activeToday[0] || todayAny[0] || upcomingPkg || latest || null
+      const order = activeToday[0]
+        ? orderMaps.byRecipient.get(recipient.id) || null
+        : null
+
+      return {
+        id: recipient.id,
+        kind: 'recipient',
+        lat: recipient.lat,
+        lng: recipient.lng,
+        upcoming: Boolean(upcomingPkg),
+        statusAll: allPkg?.status || 'saved',
+        statusUpcoming: upcomingPkg?.status || 'saved',
+        orderAll: order,
+        orderUpcoming: order,
+      }
+    })
+
+    const legacyPins = packages
+      .filter(
+        (pkg) => !pkg.recipientId || !recipientIds.has(pkg.recipientId),
+      )
+      .map((pkg) => {
+        const upcoming =
+          isActiveDelivery(pkg) && pkg.deliveryDate >= today
+        const order = orderMaps.byPackage.get(pkg.id) || null
+        return {
+          id: pkg.id,
+          kind: 'package',
+          lat: pkg.lat,
+          lng: pkg.lng,
+          upcoming,
+          statusAll: pkg.status,
+          statusUpcoming: pkg.status,
+          orderAll: order,
+          orderUpcoming: order,
+        }
+      })
+
+    return [...recipientPins, ...legacyPins]
+  }, [packages, recipients, today, orderMaps])
+
+  const upcomingCount = useMemo(
+    () => pins.filter((pin) => pin.upcoming).length,
+    [pins],
+  )
+
+  const visiblePins = useMemo(() => {
+    const source =
+      pinFilter === 'upcoming'
+        ? pins.filter((pin) => pin.upcoming)
+        : pins
+    return source.map((pin) => ({
+      ...pin,
+      status: pinFilter === 'upcoming' ? pin.statusUpcoming : pin.statusAll,
+      orderNumber:
+        pinFilter === 'upcoming' ? pin.orderUpcoming : pin.orderAll,
+    }))
+  }, [pins, pinFilter])
+
+  const orderNumbers = useMemo(
+    () =>
+      new Map(
+        visiblePins
+          .filter((pin) => pin.orderNumber)
+          .map((pin) => [pin.id, pin.orderNumber]),
+      ),
+    [visiblePins],
+  )
+
+  const handleSelectPin = (id) => {
+    const pin = pins.find((item) => item.id === id)
+    if (!pin) return
+    if (pin.kind === 'recipient') {
+      onOpenRecipientDetail?.(pin.id)
+      return
+    }
+    onOpenDetail(pin.id)
+  }
+
+  const effectiveFocus =
+    localFocus && (!focus || localFocus.ts >= focus.ts) ? localFocus : focus
+
+  const handleLocate = async () => {
+    try {
+      const point = await locate()
+      setLocalFocus({ ...point, zoom: 16, ts: Date.now() })
+      notify('Lokasi Anda ditemukan.')
+    } catch (error) {
+      notify(error.message || 'Gagal mengambil lokasi.', 'error')
+    }
+  }
+
+  const centerPoint = () => {
+    const center = mapRef.current?.getCenter()
+    return center ? { lat: center.lat, lng: center.lng } : myPos || DEFAULT_CENTER
+  }
+
+  const handleCrosshair = () => {
+    onStartCrosshair(centerPoint())
+  }
+
+  return (
+    <div className="page page--map">
+      <MapView
+        instanceRef={mapRef}
+        packages={visiblePins}
+        selectedId={selectedId}
+        orderNumbers={orderNumbers}
+        onSelect={handleSelectPin}
+        onMapClick={onMapClick}
+        onDraftMove={onDraftMove}
+        onCrosshairMove={onCrosshairMove}
+        draftPoint={draftPoint}
+        crosshair={crosshair}
+        myPos={myPos}
+        focus={effectiveFocus}
+      />
+
+      {!movingId &&
+      !pickingRecipient &&
+      !draftPoint &&
+      !crosshair ? (
+        <div className="map-filter" role="group" aria-label="Filter pin peta">
+          <button
+            type="button"
+            className={`map-filter-btn ${pinFilter === 'all' ? 'is-active' : ''}`}
+            onClick={() => setPinFilter('all')}
+            aria-pressed={pinFilter === 'all'}
+            aria-label="Tampilkan semua pin"
+            title="Semua pin"
+          >
+            <Icon name="pin" size={17} />
+            <span>{pins.length}</span>
+          </button>
+          <button
+            type="button"
+            className={`map-filter-btn ${
+              pinFilter === 'upcoming' ? 'is-active' : ''
+            }`}
+            onClick={() => setPinFilter('upcoming')}
+            aria-pressed={pinFilter === 'upcoming'}
+            aria-label="Hanya tampilkan pin yang akan dikirim"
+            title="Akan dikirim"
+          >
+            <Icon name="clock" size={17} />
+            <span>{upcomingCount}</span>
+          </button>
+        </div>
+      ) : null}
+
+      {movingId ? (
+        <div className="map-banner">
+          <Icon name="pin" size={17} />
+          <span>Tap peta atau geser pin untuk memindahkan paket.</span>
+          <button type="button" className="link-btn" onClick={onCancelMove}>
+            Batal
+          </button>
+        </div>
+      ) : null}
+
+      {!movingId && pickingRecipient ? (
+        <div className="map-banner">
+          <Icon name="users" size={17} />
+          <span>Tap peta atau gunakan tombol tengah untuk lokasi penerima.</span>
+          <button type="button" className="link-btn" onClick={onCancelPickRecipient}>
+            Batal
+          </button>
+        </div>
+      ) : null}
+
+      {visiblePins.length === 0 &&
+      !movingId &&
+      !pickingRecipient &&
+      !draftPoint ? (
+        <div className="map-hint">
+          <Icon name="pin" size={18} />
+          <div>
+            <strong>
+              {pinFilter === 'upcoming' && pins.length > 0
+                ? 'Tidak ada pengantaran hari ini/seterusnya'
+                : 'Belum ada pin tersimpan'}
+            </strong>
+            <span>
+              {pinFilter === 'upcoming' && pins.length > 0
+                ? 'Ketuk ikon pin di kiri atas untuk melihat semua pin tersimpan.'
+                : 'Tap peta untuk menandai lokasi penerima pertama.'}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      {crosshair && draftPoint ? (
+        <div className="crosshair-pin" aria-hidden="true">
+          <span className="crosshair-pulse" />
+          <Icon name="pin" size={38} filled />
+        </div>
+      ) : null}
+
+      {draftPoint ? (
+        <div className="placement-bar">
+          <div className="placement-info">
+            <span className="placement-label">
+              {crosshair ? 'Geser peta, pin di tengah' : 'Geser pin untuk koreksi'}
+            </span>
+            <span className="placement-coords mono">
+              {formatCoordinate(draftPoint.lat)}, {formatCoordinate(draftPoint.lng)}
+            </span>
+          </div>
+          <div className="placement-actions">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={onCancelDraft}>
+              Batal
+            </button>
+            <button type="button" className="btn btn--accent btn--sm" onClick={onConfirmDraft}>
+              <Icon name="check" size={16} strokeWidth={2.4} />
+              Gunakan lokasi
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {draftPoint ? null : (
+        <div className="map-controls">
+          <button
+            type="button"
+            className="map-fab map-fab--ghost"
+            onClick={handleLocate}
+            aria-label="Tampilkan lokasi saya"
+            disabled={locating}
+          >
+            <Icon name="locate" size={21} />
+          </button>
+          <button
+            type="button"
+            className="map-fab map-fab--accent"
+            onClick={handleCrosshair}
+            aria-label="Tambah pin di tengah peta"
+          >
+            <Icon name="plus" size={26} strokeWidth={2.4} />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

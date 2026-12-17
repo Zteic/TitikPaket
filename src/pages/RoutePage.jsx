@@ -1,0 +1,302 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Icon from '../components/Icon'
+import StatusBadge from '../components/StatusBadge'
+import { usePackages } from '../context/packagesContext'
+import { useToast } from '../context/toastContext'
+import {
+  buildRoute,
+  formatDistance,
+  googleMapsRouteUrl,
+} from '../lib/geo'
+import { formatScheduleDate, todayKey } from '../lib/schedule'
+import { formatCoordinate } from '../lib/utils'
+
+export default function RoutePage({
+  onOpenDetail,
+  onOpenSettings,
+  onStartNavigation,
+  focus,
+}) {
+  const { packages, settings, myPos, locating, locate } = usePackages()
+  const { notify } = useToast()
+  const [scope, setScope] = useState(() => {
+    const target = focus?.id
+      ? packages.find((pkg) => pkg.id === focus.id)
+      : null
+    return target && target.deliveryDate !== todayKey() ? 'all' : 'today'
+  })
+  const [highlightId, setHighlightId] = useState(focus?.id || null)
+  const stopRefs = useRef(new Map())
+
+  const today = todayKey()
+  const origin = settings.startPoint || myPos || null
+
+  const scopedPackages = useMemo(
+    () =>
+      packages.filter(
+        (pkg) =>
+          (pkg.status === 'pending' || pkg.status === 'delivering') &&
+          (scope === 'all' || pkg.deliveryDate === today),
+      ),
+    [packages, scope, today],
+  )
+
+  const route = useMemo(
+    () => buildRoute(scopedPackages, origin),
+    [scopedPackages, origin],
+  )
+
+  const totalQuantity = useMemo(
+    () => scopedPackages.reduce((sum, pkg) => sum + (pkg.quantity || 0), 0),
+    [scopedPackages],
+  )
+
+  const otherDayActive = useMemo(
+    () =>
+      packages.filter(
+        (pkg) =>
+          (pkg.status === 'pending' || pkg.status === 'delivering') &&
+          pkg.deliveryDate !== today,
+      ).length,
+    [packages, today],
+  )
+
+  const handleLocate = async () => {
+    try {
+      await locate()
+      notify('Rute disusun dari lokasi Anda.')
+    } catch (error) {
+      notify(error.message || 'Gagal mengambil lokasi.', 'error')
+    }
+  }
+
+  useEffect(() => {
+    if (!focus?.id) return undefined
+    const stop = route.stops.find((item) => item.pkg.id === focus.id)
+    if (!stop) return undefined
+    const node = stopRefs.current.get(focus.id)
+    if (node) {
+      node.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+    const timer = setTimeout(() => setHighlightId(null), 4000)
+    return () => clearTimeout(timer)
+  }, [focus?.id, focus?.ts, route.stops])
+
+  const averageDistance = route.stops.length
+    ? route.totalMeters / route.stops.length
+    : 0
+  const fullRouteUrl = origin ? googleMapsRouteUrl(origin, route.stops) : ''
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Rute antar</h1>
+          <p className="page-sub">
+            {scope === 'today'
+              ? 'Urutan prioritas kurir, lalu jarak terdekat untuk hari ini.'
+              : 'Paket prioritas kurir lebih dulu, lalu jarak terdekat.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="icon-btn icon-btn--dark"
+          onClick={onOpenSettings}
+          aria-label="Pengaturan titik awal"
+        >
+          <Icon name="settings" size={20} />
+        </button>
+      </div>
+
+      <div className="origin-card">
+        <span className="origin-icon">
+          <Icon name="target" size={20} />
+        </span>
+        <div className="origin-body">
+          <span className="origin-label">Titik awal</span>
+          {origin ? (
+            <>
+              <strong>
+                {settings.startPoint ? settings.startPoint.label : 'Lokasi saya saat ini'}
+              </strong>
+              <span className="mono">
+                {formatCoordinate(origin.lat)}, {formatCoordinate(origin.lng)}
+              </span>
+            </>
+          ) : (
+            <strong>Belum ditentukan</strong>
+          )}
+        </div>
+      </div>
+
+      <div className="chips scope-chips" role="tablist" aria-label="Cakupan rute">
+        <button
+          type="button"
+          className={`chip ${scope === 'today' ? 'is-active' : ''}`}
+          onClick={() => setScope('today')}
+        >
+          Hari ini
+        </button>
+        <button
+          type="button"
+          className={`chip ${scope === 'all' ? 'is-active' : ''}`}
+          onClick={() => setScope('all')}
+        >
+          Semua aktif
+        </button>
+      </div>
+
+      {origin ? (
+        <>
+          <div className="route-stats route-stats--four">
+            <div className="stat">
+              <span className="stat-value">{route.stops.length}</span>
+              <span className="stat-label">stop</span>
+            </div>
+            <div className="stat">
+              <span className="stat-value">{totalQuantity}</span>
+              <span className="stat-label">paket</span>
+            </div>
+            <div className="stat">
+              <span className="stat-value">{formatDistance(route.totalMeters)}</span>
+              <span className="stat-label">total jarak</span>
+            </div>
+            <div className="stat">
+              <span className="stat-value">{formatDistance(averageDistance)}</span>
+              <span className="stat-label">rata-rata/stop</span>
+            </div>
+          </div>
+
+          {route.stops.length > 0 ? (
+            <>
+              <a
+                className="btn btn--accent btn--block"
+                href={fullRouteUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Icon name="navigation" size={18} />
+                Buka rute di Google Maps
+              </a>
+              {route.stops.length > 10 ? (
+                <p className="note">
+                  Google Maps hanya memuat 10 titik pertama. Sisanya dapat dibuka
+                  satu per satu dari daftar di bawah.
+                </p>
+              ) : null}
+
+              <ol className="route-list">
+                {route.stops.map((stop, index) => (
+                  <li
+                    className={`route-stop${
+                      highlightId === stop.pkg.id ? ' is-highlight' : ''
+                    }`}
+                    key={stop.pkg.id}
+                    ref={(node) => {
+                      if (node) {
+                        stopRefs.current.set(stop.pkg.id, node)
+                      } else {
+                        stopRefs.current.delete(stop.pkg.id)
+                      }
+                    }}
+                  >
+                    <span className="route-index">{index + 1}</span>
+                    <div className="route-card">
+                      <div className="route-card-head">
+                        <strong className="route-name">{stop.pkg.name}</strong>
+                        <StatusBadge status={stop.pkg.status} short />
+                      </div>
+                      {stop.pkg.address ? (
+                        <p className="pkg-addr">{stop.pkg.address}</p>
+                      ) : null}
+                      <div className="route-meta">
+                        <span>
+                          <Icon name="route" size={13} />
+                          {formatDistance(stop.distanceFromPrev)} dari titik sebelumnya
+                        </span>
+                        <span>
+                          <Icon name="target" size={13} />
+                          total {formatDistance(stop.cumulativeMeters)}
+                        </span>
+                        {scope === 'all' ? (
+                          <span>
+                            <Icon name="calendar" size={13} />
+                            Jadwal {formatScheduleDate(stop.pkg.deliveryDate)}
+                          </span>
+                        ) : null}
+                        <span>
+                          <Icon name="package" size={13} />
+                          {stop.pkg.quantity} paket
+                        </span>
+                      </div>
+                      <div className="route-actions">
+                        <button
+                          type="button"
+                          className="btn btn--dark btn--sm"
+                          onClick={() => onStartNavigation(stop.pkg)}
+                        >
+                          <Icon name="navigation" size={15} />
+                          Mulai antar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => onOpenDetail(stop.pkg)}
+                        >
+                          Detail
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : (
+            <div className="empty-state">
+              <span className="empty-icon">
+                <Icon name="check" size={30} strokeWidth={2.2} />
+              </span>
+              <h2>
+                {scope === 'today' && otherDayActive > 0
+                  ? 'Tidak ada paket hari ini'
+                  : 'Semua paket selesai'}
+              </h2>
+              <p>
+                {scope === 'today' && otherDayActive > 0
+                  ? `Masih ada ${otherDayActive} paket aktif di tanggal lain. Pilih "Semua aktif" untuk menyusun rutenya.`
+                  : 'Tidak ada paket berstatus belum diantar atau sedang diantar pada cakupan ini.'}
+              </p>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="empty-state">
+          <span className="empty-icon">
+            <Icon name="route" size={30} />
+          </span>
+          <h2>Tentukan titik awal</h2>
+          <p>
+            Gunakan GPS untuk memulai dari posisi Anda, atau atur titik awal
+            lewat ikon pengaturan di kanan atas.
+          </p>
+          <button
+            type="button"
+            className="btn btn--accent"
+            onClick={handleLocate}
+            disabled={locating}
+          >
+            <Icon name="locate" size={17} />
+            {locating ? 'Mengambil lokasi...' : 'Gunakan lokasi saya'}
+          </button>
+        </div>
+      )}
+
+      {origin && !settings.startPoint ? (
+        <p className="note">
+          Titik awal dari lokasi saat ini. Simpan lokasi gudang di Pengaturan agar
+          rute selalu konsisten.
+        </p>
+      ) : null}
+    </div>
+  )
+}
