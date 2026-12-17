@@ -5,11 +5,14 @@ import RecipientPhotoField from './RecipientPhotoField'
 import FormWarnings from './FormWarnings'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
+import { DiscardConfirm } from './ConfirmDialog'
 import { formatCoordinate } from '../lib/utils'
+import { isDirty } from '../lib/uxSafety'
 
 export default function RecipientForm({
   open,
   initial,
+  baseline,
   recipientId,
   recipients = [],
   onClose,
@@ -24,26 +27,47 @@ export default function RecipientForm({
   const [note, setNote] = useState(initial?.note || '')
   const [lat, setLat] = useState(Number.isFinite(Number(initial?.lat)) ? Number(initial.lat) : null)
   const [lng, setLng] = useState(Number.isFinite(Number(initial?.lng)) ? Number(initial.lng) : null)
-  const [photoChange, setPhotoChange] = useState(null)
+  const [photoChange, setPhotoChange] = useState(initial?.photoChange || null)
   const [error, setError] = useState('')
+  const [discardOpen, setDiscardOpen] = useState(false)
 
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lng)
 
   const draft = () => ({
-    name: name.trim(),
-    phone: phone.trim(),
-    address: address.trim(),
-    note: note.trim(),
+    name,
+    phone,
+    address,
+    note,
     lat: hasLocation ? lat : null,
     lng: hasLocation ? lng : null,
+    photoChange,
   })
+
+  const baseSource = baseline || initial || {}
+  const dirty =
+    isDirty(
+      {
+        name: baseSource.name || '',
+        phone: baseSource.phone || '',
+        address: baseSource.address || '',
+        note: baseSource.note || '',
+        lat: baseSource.lat ?? null,
+        lng: baseSource.lng ?? null,
+      },
+      { name, phone, address, note, lat, lng },
+    ) || Boolean(photoChange?.dirty)
+
+  const requestClose = () => {
+    if (dirty) setDiscardOpen(true)
+    else onClose()
+  }
 
   const handleUseMyLocation = async () => {
     try {
       const point = await locate()
       setLat(point.lat)
       setLng(point.lng)
-      notify('Lokasi penerima diambil dari GPS.')
+      notify('Titik GPS dipilih, tersimpan setelah menekan Simpan.')
     } catch (err) {
       notify(err.message || 'Gagal mengambil lokasi.', 'error')
     }
@@ -59,11 +83,21 @@ export default function RecipientForm({
       setError('Lokasi pin wajib diatur lewat GPS atau tap peta.')
       return
     }
-    onSubmit({ ...draft(), lat, lng }, photoChange)
+    onSubmit(
+      {
+        name: name.trim(),
+        phone: phone.trim(),
+        address: address.trim(),
+        note: note.trim(),
+        lat,
+        lng,
+      },
+      photoChange,
+    )
   }
 
   return (
-    <Sheet open={open} title="Ubah data penerima" onClose={onClose}>
+    <Sheet open={open} title="Ubah data penerima" onClose={requestClose}>
       <form className="form" onSubmit={handleSubmit}>
         <label className="field">
           <span>Nama penerima *</span>
@@ -114,7 +148,16 @@ export default function RecipientForm({
           />
         </label>
 
-        <RecipientPhotoField recipientId={recipientId} onChange={setPhotoChange} />
+        <RecipientPhotoField
+          recipientId={recipientId}
+          initialBlobs={initial?.photoChange?.blobs || null}
+          onChange={(change) =>
+            setPhotoChange((prev) => ({
+              ...change,
+              dirty: change.dirty || Boolean(prev?.dirty),
+            }))
+          }
+        />
 
         <div className="field">
           <span>Lokasi pin *</span>
@@ -146,7 +189,8 @@ export default function RecipientForm({
             </button>
           </div>
           <small className="field-hint">
-            Lokasi ini otomatis dipakai saat penerima dipilih untuk antar.
+            Titik baru tersimpan setelah menekan Simpan perubahan. Lokasi
+            ini otomatis dipakai saat penerima dipilih untuk antar.
           </small>
         </div>
 
@@ -158,7 +202,7 @@ export default function RecipientForm({
         {error ? <p className="form-error">{error}</p> : null}
 
         <div className="form-actions">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>
+          <button type="button" className="btn btn--ghost" onClick={requestClose}>
             Batal
           </button>
           <button type="submit" className="btn btn--accent">
@@ -167,6 +211,14 @@ export default function RecipientForm({
           </button>
         </div>
       </form>
+      <DiscardConfirm
+        open={discardOpen}
+        onStay={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false)
+          onClose()
+        }}
+      />
     </Sheet>
   )
 }

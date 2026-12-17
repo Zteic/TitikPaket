@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import PackageCard from '../components/PackageCard'
 import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
+import { useToast } from '../context/toastContext'
 import { STATUS, STATUS_ORDER } from '../lib/constants'
 import { isActiveDelivery, orderDeliveries } from '../lib/geo'
 import { searchPackages } from '../lib/search'
@@ -18,7 +19,9 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
     settings,
     setDeliverySequence,
     resetDeliverySequence,
+    setDeliveryOrders,
   } = usePackages()
+  const { notify } = useToast()
   const presetDate = datePreset?.date || null
   const [statusFilter, setStatusFilter] = useState('all')
   const [dateFilter, setDateFilter] = useState(presetDate ? 'custom' : 'today')
@@ -77,7 +80,14 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
   }
 
   const resetOrder = () => {
+    const previousOrders = Object.fromEntries(
+      activeForDate.map((pkg) => [pkg.id, pkg.deliveryOrder]),
+    )
     resetDeliverySequence(activeForDate.map((pkg) => pkg.id))
+    notify('Urutan antar direset ke urutan otomatis.', 'default', {
+      label: 'Urungkan',
+      onClick: () => setDeliveryOrders(previousOrders),
+    })
   }
 
   const dateFiltered = useMemo(() => {

@@ -29,7 +29,7 @@ export default function DetailSheet({
   recipientAggregate,
   myPos,
 }) {
-  const { reschedulePackage } = usePackages()
+  const { reschedulePackage, restorePackageSnapshot, packages } = usePackages()
   const { notify } = useToast()
   const [rescheduleDate, setRescheduleDate] = useState(tomorrowKey())
   if (!pkg) return null
@@ -38,6 +38,25 @@ export default function DetailSheet({
   const linked = Boolean(recipient)
   const wa = linked ? null : waLink(pkg.phone)
   const tel = linked ? null : telLink(pkg.phone)
+  const snapshotIndex = packages.findIndex((item) => item.id === pkg.id)
+  const undoSnapshot = {
+    label: 'Urungkan',
+    onClick: () => restorePackageSnapshot(pkg, snapshotIndex),
+  }
+  const handleReschedule = (date, label) => {
+    if (!date || date < tomorrowKey()) {
+      notify('Tanggal jadwal ulang harus besok atau setelahnya.', 'error')
+      return
+    }
+    if (reschedulePackage(pkg.id, date)) {
+      notify(`${pkg.name} dijadwalkan ulang ${label}.`, 'default', undoSnapshot)
+      onClose()
+    }
+  }
+  const handleRate = (id, patch) => {
+    onUpdate?.(id, patch)
+    notify('Penilaian tersimpan.', 'default', undoSnapshot)
+  }
 
   return (
     <Sheet open={open} title="Detail paket" onClose={onClose}>
@@ -136,15 +155,19 @@ export default function DetailSheet({
 
         <span className="field-label">Status pengantaran</span>
         <StatusPicker value={pkg.status} onChange={(status) => onStatusChange(pkg.id, status)} />
+        <p className="field-hint save-pattern-hint">
+          Ketuk status langsung tersimpan.
+        </p>
 
         {pkg.status === 'failed' ? (
           <label className="field fail-field">
             <span className="field-label">Alasan gagal antar</span>
             <select
               value={pkg.failureReason || ''}
-              onChange={(event) =>
+              onChange={(event) => {
                 onUpdate?.(pkg.id, { failureReason: event.target.value })
-              }
+                notify('Alasan gagal tersimpan.', 'default', undoSnapshot)
+              }}
             >
               <option value="">Pilih alasan...</option>
               {FAILURE_REASONS.map((reason) => (
@@ -153,6 +176,7 @@ export default function DetailSheet({
                 </option>
               ))}
             </select>
+            <span className="field-hint">Alasan langsung tersimpan.</span>
           </label>
         ) : null}
 
@@ -163,12 +187,7 @@ export default function DetailSheet({
               <button
                 type="button"
                 className="btn btn--accent btn--sm"
-                onClick={() => {
-                  if (reschedulePackage(pkg.id, tomorrowKey())) {
-                    notify(`${pkg.name} dijadwalkan ulang besok.`)
-                    onClose()
-                  }
-                }}
+                onClick={() => handleReschedule(tomorrowKey(), 'besok')}
               >
                 <Icon name="calendar" size={16} />
                 Besok
@@ -183,15 +202,13 @@ export default function DetailSheet({
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
-                disabled={!rescheduleDate}
-                onClick={() => {
-                  if (reschedulePackage(pkg.id, rescheduleDate)) {
-                    notify(
-                      `${pkg.name} dijadwalkan ulang ${formatScheduleDate(rescheduleDate)}.`,
-                    )
-                    onClose()
-                  }
-                }}
+                disabled={!rescheduleDate || rescheduleDate < tomorrowKey()}
+                onClick={() =>
+                  handleReschedule(
+                    rescheduleDate,
+                    formatScheduleDate(rescheduleDate),
+                  )
+                }
               >
                 Jadwalkan
               </button>
@@ -215,7 +232,10 @@ export default function DetailSheet({
 
         {!active && recipient ? (
           <>
-            <RatingControl pkg={pkg} onRate={onUpdate} />
+            <RatingControl pkg={pkg} onRate={handleRate} />
+            <p className="field-hint save-pattern-hint">
+              Penilaian langsung tersimpan.
+            </p>
             {recipientAggregate ? (
               <div className="rating-summary">
                 <RatingBadge rating={recipientAggregate.rating} />
@@ -299,7 +319,12 @@ export default function DetailSheet({
             type="button"
             className="btn btn--danger-ghost"
             onClick={() => {
-              if (window.confirm(`Hapus paket "${pkg.name}"?`)) onDelete(pkg.id)
+              if (
+                window.confirm(
+                  `Hapus paket "${pkg.name}"? Riwayat percobaan, penilaian pesanan ini, dan foto bukti ikut hilang. Data penerima tetap tersimpan.`,
+                )
+              )
+                onDelete(pkg.id)
             }}
           >
             <Icon name="trash" size={17} />

@@ -84,7 +84,14 @@ export default function DashboardPage({
   onOpenDetail,
   onStartNavigation,
 }) {
-  const { packages, recipients, settings, myPos, reschedulePackage } = usePackages()
+  const {
+    packages,
+    recipients,
+    settings,
+    myPos,
+    reschedulePackage,
+    restorePackageSnapshot,
+  } = usePackages()
   const { notify } = useToast()
   const today = todayKey()
   const report = useMemo(() => buildSevenDayReport(packages, today), [packages, today])
@@ -303,7 +310,18 @@ export default function DashboardPage({
                   className="btn btn--ghost btn--sm"
                   onClick={() => {
                     if (reschedulePackage(pkg.id, tomorrowKey())) {
-                      notify(`${pkg.name} dijadwalkan ulang besok.`)
+                      notify(
+                        `${pkg.name} dijadwalkan ulang besok.`,
+                        'default',
+                        {
+                          label: 'Urungkan',
+                          onClick: () =>
+                            restorePackageSnapshot(
+                              pkg,
+                              packages.findIndex((item) => item.id === pkg.id),
+                            ),
+                        },
+                      )
                     }
                   }}
                 >

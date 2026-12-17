@@ -8,7 +8,11 @@ menampilkan kemacetan langsung), catat status dan foto bukti, serta kelola nomin
 per paket (total terkumpul dan belum ditagih tampil di daftar paket),
 foto resi yang dibaca OCR di perangkat untuk mengisi form penerima dan
 paket, jadwal ulang paket gagal dengan riwayat percobaan, serta mode
-hemat baterai navigasi.
+hemat baterai navigasi. Form yang berubah selalu bertanya sebelum
+ditutup, aksi merusak bisa diurungkan dari toast, pin yang baru
+disimpan selalu tampil di peta, navigasi punya tombol Sudah tiba
+manual, dan kegagalan simpan penyimpanan ditampilkan sebagai
+peringatan persisten.
 
 ## Menjalankan
 
@@ -21,6 +25,8 @@ Buka alamat lokal yang ditampilkan Vite. Untuk memeriksa hasil produksi:
 
 ```bash
 npm run lint
+npm run test:parser
+npm run test:ux
 npm run build
 npm run preview
 ```

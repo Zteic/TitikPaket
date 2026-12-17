@@ -3,6 +3,8 @@ import Icon from '../components/Icon'
 import MapView from '../components/MapView'
 import ProofPhotoButton from '../components/ProofPhotoButton'
 import Sheet from '../components/Sheet'
+import ConfirmDialog from '../components/ConfirmDialog'
+import { manualArrivalNeedsConfirm } from '../lib/uxSafety'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import useLiveLocation from '../hooks/useLiveLocation'
@@ -30,8 +32,14 @@ const REROUTE_DELAY_MS = 6000
 const ARRIVAL_METERS = 35
 
 export default function NavigationPage({ pkg, destinationOnly = false, onClose, onNext }) {
-  const { packages, settings, setStatus, updatePackage, setBatterySaver } =
-    usePackages()
+  const {
+    packages,
+    settings,
+    setStatus,
+    updatePackage,
+    setBatterySaver,
+    restorePackageSnapshot,
+  } = usePackages()
   const { notify } = useToast()
   const [preciseMode, setPreciseMode] = useState(true)
   const live = useLiveLocation(true, {
@@ -46,6 +54,8 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
   const [arrived, setArrived] = useState(false)
   const [failOpen, setFailOpen] = useState(false)
   const [failReason, setFailReason] = useState('')
+  const [manualArrived, setManualArrived] = useState(false)
+  const [arriveConfirmOpen, setArriveConfirmOpen] = useState(false)
 
   const abortRef = useRef(null)
   const requestRef = useRef(0)
@@ -296,6 +306,30 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
     }
   }
 
+  const markArrivedManually = () => {
+    arrivedRef.current = true
+    setManualArrived(true)
+    setArrived(true)
+    speak('Anda telah tiba di tujuan.')
+  }
+
+  const handleManualArrive = () => {
+    if (manualArrivalNeedsConfirm(targetDistance)) {
+      setArriveConfirmOpen(true)
+      return
+    }
+    markArrivedManually()
+  }
+
+  const undoSnapshot = {
+    label: 'Urungkan',
+    onClick: () =>
+      restorePackageSnapshot(
+        pkg,
+        packages.findIndex((item) => item.id === pkg.id),
+      ),
+  }
+
   const handleComplete = () => {
     const next = orderDeliveries(
       packages.filter(
@@ -305,11 +339,11 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
     )[0]
     setStatus(pkg.id, 'delivered')
     if (next && onNext) {
-      notify(`${pkg.name} terkirim. Lanjut ke ${next.name}.`)
+      notify(`${pkg.name} terkirim. Lanjut ke ${next.name}.`, 'default', undoSnapshot)
       onNext(next)
       return
     }
-    notify(`${pkg.name} ditandai terkirim.`)
+    notify(`${pkg.name} ditandai terkirim.`, 'default', undoSnapshot)
     onClose()
   }
 
@@ -324,7 +358,7 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
       return
     }
     updatePackage(pkg.id, { status: 'failed', failureReason: failReason })
-    notify(`${pkg.name} ditandai gagal antar.`)
+    notify(`${pkg.name} ditandai gagal antar.`, 'default', undoSnapshot)
     setFailOpen(false)
     onClose()
   }
@@ -341,7 +375,7 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
   let icon = 'locate'
 
   if (arrived) {
-    headline = 'Tiba di tujuan'
+    headline = manualArrived ? 'Tiba di tujuan (ditandai manual)' : 'Tiba di tujuan'
     detail = pkg.address || pkg.name
     icon = 'flag'
   } else if (route && nextInfo?.step) {
@@ -494,6 +528,16 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
               {destinationOnly ? 'Selesai' : 'Tandai terkirim'}
             </button>
           ) : null}
+          {!arrived ? (
+            <button
+              type="button"
+              className="btn btn--accent btn--sm"
+              onClick={handleManualArrive}
+            >
+              <Icon name="flag" size={16} />
+              Sudah tiba
+            </button>
+          ) : null}
           {!destinationOnly ? (
             <button
               type="button"
@@ -532,6 +576,22 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
         </div>
       </div>
 
+      <ConfirmDialog
+        open={arriveConfirmOpen}
+        title="Tandai sudah tiba?"
+        message={
+          targetDistance !== null
+            ? `GPS masih sekitar ${formatDistance(targetDistance)} dari pin tujuan. Bila paket sudah diserahkan atau penerima sudah ditemui, tandai tiba untuk menyelesaikan antar.`
+            : 'Posisi GPS belum diketahui. Bila sudah sampai di tujuan, tandai tiba untuk menyelesaikan antar.'
+        }
+        primaryLabel="Belum, lanjut navigasi"
+        onPrimary={() => setArriveConfirmOpen(false)}
+        secondaryLabel="Sudah tiba"
+        onSecondary={() => {
+          setArriveConfirmOpen(false)
+          markArrivedManually()
+        }}
+      />
       <Sheet
         open={failOpen}
         title="Gagal antar"

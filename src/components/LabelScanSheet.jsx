@@ -7,6 +7,9 @@ import QuantityInput from './QuantityInput'
 import { geocodeAddress, recognizePackageLabel } from '../lib/labelOcr'
 import { todayKey } from '../lib/schedule'
 import { formatCoordinate, formatRupiah } from '../lib/utils'
+import { DiscardConfirm, ConfirmDialog } from './ConfirmDialog'
+import { recipientKey } from '../lib/recipient'
+import { isDirty, recipientChanges } from '../lib/uxSafety'
 
 const EMPTY_FORM = {
   name: '',
@@ -42,6 +45,9 @@ export default function LabelScanSheet({
   const [geoBusy, setGeoBusy] = useState(false)
   const [existingId, setExistingId] = useState(null)
   const [error, setError] = useState('')
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const [rescanOpen, setRescanOpen] = useState(false)
+  const [overwritePreview, setOverwritePreview] = useState(null)
   const [ocrDownloaded, setOcrDownloaded] = useState(
     () =>
       typeof localStorage !== 'undefined' &&
@@ -59,7 +65,21 @@ export default function LabelScanSheet({
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }))
+    setOcrFields((prev) => {
+      if (!prev.has(key)) return prev
+      const next = new Set(prev)
+      next.delete(key)
+      return next
+    })
+    if (key === 'address') setPinConfirmed(false)
   }
+
+  const dirty =
+    stage === 'reading' ||
+    (stage === 'review' &&
+      (isDirty({ ...EMPTY_FORM, deliveryDate: form.deliveryDate }, form) ||
+        Boolean(point) ||
+        Boolean(preview)))
 
   const resetForNext = () => {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current)
@@ -164,7 +184,7 @@ export default function LabelScanSheet({
       setError('Periksa titik pin di peta lalu centang konfirmasi pin.')
       return
     }
-    const saved = onSave?.({
+    const data = {
       existingId,
       name: form.name.trim(),
       phone: form.phone.trim(),
@@ -176,7 +196,20 @@ export default function LabelScanSheet({
       deliveryDate: form.deliveryDate || todayKey(),
       lat: point.lat,
       lng: point.lng,
-    })
+    }
+    const existing =
+      recipients.find((item) => item.id === existingId) ||
+      recipients.find((item) => recipientKey(item) === recipientKey(data))
+    const changes = existing ? recipientChanges(existing, data) : []
+    if (existing && changes.length) {
+      setOverwritePreview({ existing, changes, data })
+      return
+    }
+    finishSave(data, true)
+  }
+
+  const finishSave = (data, updateRecipient) => {
+    const saved = onSave?.(data, { updateRecipient })
     if (saved === false) return
     setStage('saved')
   }
@@ -189,8 +222,13 @@ export default function LabelScanSheet({
     onClose()
   }
 
+  const requestClose = () => {
+    if (dirty) setDiscardOpen(true)
+    else handleClose()
+  }
+
   return (
-    <Sheet open={open} title="Foto resi" onClose={handleClose}>
+    <Sheet open={open} title="Foto resi" onClose={requestClose}>
       <div className="label-scan">
         <p className="field-hint">
           Foto dibaca di perangkat ini dan tidak dikirim ke server. Hasil
@@ -393,6 +431,10 @@ export default function LabelScanSheet({
                 <Icon name="search" size={16} />
                 {geoBusy ? 'Mencari titik...' : 'Cari titik dari alamat'}
               </button>
+              <small className="field-hint">
+                Mencari titik mengirim teks alamat ke OpenStreetMap. Foto
+                resi tetap hanya dibaca di perangkat ini.
+              </small>
               {geoResults.length ? (
                 <div className="label-geo-results">
                   {geoResults.map((result, index) => (
@@ -466,7 +508,11 @@ export default function LabelScanSheet({
             {error ? <p className="form-error">{error}</p> : null}
 
             <div className="form-actions">
-              <button type="button" className="btn btn--ghost" onClick={resetForNext}>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => (dirty ? setRescanOpen(true) : resetForNext())}
+              >
                 Foto ulang
               </button>
               <button type="submit" className="btn btn--accent">
@@ -525,6 +571,59 @@ export default function LabelScanSheet({
           }}
         />
       </div>
+      <DiscardConfirm
+        open={discardOpen}
+        onStay={() => setDiscardOpen(false)}
+        onDiscard={() => {
+          setDiscardOpen(false)
+          handleClose()
+        }}
+      />
+      <ConfirmDialog
+        open={rescanOpen}
+        title="Foto ulang dan buang koreksi?"
+        message="Hasil bacaan dan koreksi form ini belum tersimpan dan akan dibuang."
+        primaryLabel="Tetap di form"
+        onPrimary={() => setRescanOpen(false)}
+        secondaryLabel="Buang dan foto ulang"
+        onSecondary={() => {
+          setRescanOpen(false)
+          resetForNext()
+        }}
+        secondaryDanger
+      />
+      <ConfirmDialog
+        open={Boolean(overwritePreview)}
+        title="Penerima ini sudah tersimpan"
+        message={
+          overwritePreview
+            ? `Paket ini cocok dengan penerima "${overwritePreview.existing.name}". Simpan paket saja tidak mengubah data penerima lama. Field kosong tidak menimpa data lama dan galeri foto tidak berubah.`
+            : ''
+        }
+        primaryLabel="Simpan paket saja"
+        onPrimary={() => {
+          const preview = overwritePreview
+          setOverwritePreview(null)
+          if (preview) finishSave(preview.data, false)
+        }}
+        secondaryLabel="Perbarui penerima juga"
+        onSecondary={() => {
+          const preview = overwritePreview
+          setOverwritePreview(null)
+          if (preview) finishSave(preview.data, true)
+        }}
+      >
+        {overwritePreview ? (
+          <ul className="change-list">
+            {overwritePreview.changes.map((change) => (
+              <li key={change.key}>
+                <strong>{change.label}:</strong> {change.from} menjadi{' '}
+                {change.to}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </ConfirmDialog>
     </Sheet>
   )
 }

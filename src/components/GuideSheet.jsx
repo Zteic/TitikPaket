@@ -113,6 +113,18 @@ export default function GuideSheet({ open, onClose }) {
         <div className="divider" />
 
         <section>
+          <h3 className="section-title">Aturan simpan</h3>
+          <p className="note">
+            Aksi satu ketuk di luar form langsung tersimpan dan memberi
+            toast dengan Urungkan bila akibatnya besar; isian form baru
+            tersimpan saat tombol Simpan ditekan dan menutup form yang
+            berubah selalu bertanya dulu.
+          </p>
+        </section>
+
+        <div className="divider" />
+
+        <section>
           <h3 className="section-title">Ikon di peta</h3>
           <div className="guide-keys">
             <div className="guide-key">
