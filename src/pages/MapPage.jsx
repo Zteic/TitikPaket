@@ -31,7 +31,9 @@ export default function MapPage({
   const { notify } = useToast()
   const mapRef = useRef(null)
   const [localFocus, setLocalFocus] = useState(null)
-  const [pinFilter, setPinFilter] = useState('all')
+  // Setiap membuka Peta, pin pengiriman hari ini yang diutamakan aktif.
+  // Pilihan lain hanya berlaku selama berada di tab Peta.
+  const [pinFilter, setPinFilter] = useState('today')
   const today = todayKey()
 
   const orderMaps = useMemo(() => {

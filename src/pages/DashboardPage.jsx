@@ -2,11 +2,15 @@ import { useMemo } from 'react'
 import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
+import { isActiveDelivery, orderDeliveries } from '../lib/geo'
+import { aggregateRatingsByRecipient } from '../lib/rating'
 import {
   buildDeliveriesCsv,
   buildSevenDayReport,
   buildUpcomingSchedule,
+  summarizeCod,
 } from '../lib/reporting'
+import { formatRupiah } from '../lib/utils'
 import { todayKey } from '../lib/schedule'
 import { backupMeta } from '../lib/storage'
 
@@ -43,7 +47,7 @@ function backupStatus(lastExportedAt) {
   if (!lastExportedAt) {
     return {
       label: 'Belum pernah backup',
-      detail: 'Buka Pengaturan di halaman Rute untuk mencadangkan data.',
+      detail: 'Buka Pengaturan (ikon roda gigi di kanan atas) untuk mencadangkan data.',
       warning: true,
     }
   }
@@ -72,8 +76,13 @@ function backupStatus(lastExportedAt) {
   }
 }
 
-export default function DashboardPage({ onOpenDate }) {
-  const { packages } = usePackages()
+export default function DashboardPage({
+  onOpenDate,
+  onOpenRoute,
+  onOpenTab,
+  onOpenDetail,
+}) {
+  const { packages, recipients, settings, myPos } = usePackages()
   const { notify } = useToast()
   const today = todayKey()
   const report = useMemo(() => buildSevenDayReport(packages, today), [packages, today])
@@ -83,6 +92,43 @@ export default function DashboardPage({ onOpenDate }) {
   )
   const upcoming = upcomingAll.slice(0, 5)
   const backup = backupStatus(backupMeta().lastExportedAt)
+
+  const todayPackages = useMemo(
+    () => packages.filter((pkg) => pkg.deliveryDate === today),
+    [packages, today],
+  )
+  const todayCounts = useMemo(
+    () => ({
+      total: todayPackages.length,
+      delivered: todayPackages.filter((pkg) => pkg.status === 'delivered').length,
+      pending: todayPackages.filter((pkg) => pkg.status === 'pending').length,
+      delivering: todayPackages.filter((pkg) => pkg.status === 'delivering').length,
+      failed: todayPackages.filter(
+        (pkg) => pkg.status === 'failed' || pkg.status === 'returned',
+      ).length,
+    }),
+    [todayPackages],
+  )
+  const todayCod = useMemo(() => summarizeCod(todayPackages), [todayPackages])
+  const nextPackage = useMemo(() => {
+    const activeToday = todayPackages.filter(isActiveDelivery)
+    if (!activeToday.length) return null
+    const origin = settings.startPoint || myPos || null
+    return orderDeliveries(activeToday, origin)[0] || activeToday[0]
+  }, [todayPackages, settings.startPoint, myPos])
+  const problematicToday = useMemo(() => {
+    const aggregates = aggregateRatingsByRecipient(recipients, packages)
+    const names = new Map(recipients.map((item) => [item.id, item.name]))
+    const found = new Map()
+    todayPackages
+      .filter(isActiveDelivery)
+      .forEach((pkg) => {
+        if (!pkg.recipientId) return
+        if (aggregates.get(pkg.recipientId)?.rating !== 'bermasalah') return
+        found.set(pkg.recipientId, names.get(pkg.recipientId) || pkg.name)
+      })
+    return [...found.values()]
+  }, [recipients, packages, todayPackages])
 
   const handleDownloadCsv = () => {
     if (!packages.length) return
@@ -103,10 +149,104 @@ export default function DashboardPage({ onOpenDate }) {
     <div className="page dashboard">
       <div className="dashboard-head">
         <div>
-          <h1>Laporan & jadwal</h1>
+          <h1>Dashboard</h1>
           <p className="page-sub">{longDateLabel(today)}</p>
         </div>
       </div>
+
+      <section className="dash-card" aria-label="Ringkasan pengiriman hari ini">
+        <div className="report-head">
+          <div>
+            <span className="report-eyebrow">Hari ini</span>
+            <h2>Pengiriman hari ini</h2>
+          </div>
+          <div className="report-rate">
+            <strong>
+              {todayCounts.delivered}/{todayCounts.total}
+            </strong>
+            <span>terkirim</span>
+          </div>
+        </div>
+
+        <div className="dash-today-grid">
+          <div className="dash-today-stat">
+            <strong>{todayCounts.pending}</strong>
+            <span>Menunggu</span>
+          </div>
+          <div className="dash-today-stat">
+            <strong>{todayCounts.delivering}</strong>
+            <span>Sedang diantar</span>
+          </div>
+          <div className="dash-today-stat">
+            <strong>{todayCounts.failed}</strong>
+            <span>Gagal atau retur</span>
+          </div>
+        </div>
+
+        <div className="dash-cod-row">
+          <span>
+            COD terkumpul <strong>{formatRupiah(todayCod.collected)}</strong>
+          </span>
+          <span>
+            COD belum terkumpul <strong>{formatRupiah(todayCod.outstanding)}</strong>
+          </span>
+        </div>
+
+        {nextPackage ? (
+          <button
+            type="button"
+            className="dash-next"
+            onClick={() => onOpenDetail?.(nextPackage)}
+          >
+            <Icon name="navigation" size={18} />
+            <span className="dash-next-body">
+              <small>Berikutnya diantar</small>
+              <strong>{nextPackage.name}</strong>
+              {nextPackage.address ? <span>{nextPackage.address}</span> : null}
+            </span>
+            <Icon name="chevronRight" size={17} />
+          </button>
+        ) : (
+          <p className="dash-note" style={{ marginTop: 10 }}>
+            {todayCounts.total
+              ? 'Semua pengiriman hari ini sudah selesai.'
+              : 'Belum ada pengiriman terjadwal hari ini.'}
+          </p>
+        )}
+
+        {problematicToday.length ? (
+          <div className="dash-warn" role="alert">
+            <Icon name="alert" size={16} />
+            <span>
+              Penerima bermasalah ada paket hari ini: {problematicToday.join(', ')}.
+              Hubungi dulu sebelum berangkat.
+            </span>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="dash-quick" aria-label="Akses cepat">
+        <button type="button" className="btn btn--accent" onClick={onOpenRoute}>
+          <Icon name="route" size={16} />
+          Rute hari ini
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          onClick={() => onOpenTab?.('map')}
+        >
+          <Icon name="pin" size={16} />
+          Peta
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          onClick={() => onOpenTab?.('packages')}
+        >
+          <Icon name="package" size={16} />
+          Paket
+        </button>
+      </section>
 
       <section className="dash-card report-card" aria-label="Performa tujuh hari terakhir">
         <div className="report-head">

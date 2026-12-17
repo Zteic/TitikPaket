@@ -5,7 +5,7 @@ const ICONS = {
   map: 'pin',
   packages: 'package',
   recipients: 'users',
-  route: 'route',
+  dashboard: 'dashboard',
 }
 
 export default function BottomNav({ tab, onChange, activeCount }) {

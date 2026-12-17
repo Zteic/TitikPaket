@@ -1,5 +1,5 @@
 export const APP_NAME = 'KurirPin'
-export const APP_VERSION = '0.9.0'
+export const APP_VERSION = '0.10.0'
 export const STORAGE_KEY = 'kurirpin.packages.v1'
 export const RECIPIENTS_KEY = 'kurirpin.recipients.v1'
 export const RECIPIENTS_MIGRATION_KEY = 'kurirpin.recipients.migrated.v1'
@@ -138,5 +138,5 @@ export const TABS = [
   { key: 'map', label: 'Peta' },
   { key: 'packages', label: 'Paket' },
   { key: 'recipients', label: 'Penerima' },
-  { key: 'route', label: 'Rute' },
+  { key: 'dashboard', label: 'Dashboard' },
 ]

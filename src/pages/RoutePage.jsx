@@ -16,6 +16,7 @@ export default function RoutePage({
   onOpenSettings,
   onStartNavigation,
   focus,
+  onBack,
 }) {
   const { packages, settings, myPos, locating, locate } = usePackages()
   const { notify } = useToast()
@@ -90,6 +91,17 @@ export default function RoutePage({
   return (
     <div className="page">
       <div className="page-head">
+        {onBack ? (
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onBack}
+            aria-label="Kembali ke Dashboard"
+            title="Kembali ke Dashboard"
+          >
+            <Icon name="chevronLeft" size={20} />
+          </button>
+        ) : null}
         <div>
           <h1>Rute antar</h1>
           <p className="page-sub">

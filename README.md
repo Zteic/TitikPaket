@@ -25,7 +25,7 @@ npm run preview
 Paket, penerima, dan pengaturan tersimpan offline di perangkat
 (localStorage); foto bukti dan foto penerima (maksimal 5 foto patokan per penerima,
 ketuk untuk lihat full-screen dan geser ke foto lain) tersimpan di
-IndexedDB dan tidak ikut file backup JSON. Buat backup rutin dari Pengaturan di halaman Rute,
+IndexedDB dan tidak ikut file backup JSON. Buat backup rutin dari Pengaturan (ikon roda gigi di kanan atas),
 dan ekspor laporan CSV dari halaman Laporan & jadwal.
 
 Nominal COD lama yang tertulis di catatan paket (mis. `COD Rp85.000`) otomatis

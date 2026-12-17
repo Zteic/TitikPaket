@@ -62,7 +62,8 @@ export default function App() {
   const [draftPoint, setDraftPoint] = useState(null)
   const [crosshair, setCrosshair] = useState(false)
   const [navigationId, setNavigationId] = useState(null)
-  const [dashboardOpen, setDashboardOpen] = useState(false)
+  // Halaman rute lama dibuka sebagai subview dari tab Dashboard.
+  const [routeOpen, setRouteOpen] = useState(false)
   const [packageDatePreset, setPackageDatePreset] = useState(null)
   const [routeFocus, setRouteFocus] = useState(null)
   const migrationNotified = useRef(false)
@@ -356,7 +357,8 @@ export default function App() {
 
   const handleCloseNavigation = () => {
     setNavigationId(null)
-    setTab('route')
+    setTab('dashboard')
+    setRouteOpen(true)
   }
 
   const handleNextNavigation = (next) => {
@@ -367,18 +369,17 @@ export default function App() {
     setNavigationId(next.id)
   }
 
-  const handleOpenDashboard = () => {
+  const handleOpenRoute = () => {
     closeSheets()
     setRouteFocus(null)
     setPackageDatePreset(null)
-    setDashboardOpen(true)
+    setTab('dashboard')
+    setRouteOpen(true)
   }
-
-  const handleCloseDashboard = () => setDashboardOpen(false)
 
   const handleOpenPackageDate = (date) => {
     if (!date) return
-    setDashboardOpen(false)
+    setRouteOpen(false)
     setRouteFocus(null)
     setPackageDatePreset({ date, ts: Date.now() })
     setTab('packages')
@@ -387,16 +388,19 @@ export default function App() {
   const handleOpenRoutePackage = (pkg) => {
     if (!pkg) return
     closeSheets()
-    setDashboardOpen(false)
     setPackageDatePreset(null)
-    setTab('route')
+    setTab('dashboard')
+    setRouteOpen(true)
     setRouteFocus({ id: pkg.id, ts: Date.now() })
   }
 
   const handleTabChange = (next) => {
     if (movingId) setMovingId(null)
     if (pickingRecipient && next !== 'map') setPickingRecipient(false)
-    if (next !== 'route') setRouteFocus(null)
+    // Mengetuk tab mana pun, termasuk Dashboard, kembali ke halaman
+    // utama tab itu dan menutup subview rute.
+    setRouteOpen(false)
+    setRouteFocus(null)
     if (next !== 'packages') setPackageDatePreset(null)
     clearDraft()
     setTab(next)
@@ -552,17 +556,28 @@ export default function App() {
         </div>
         <button
           type="button"
-          className={`header-btn ${dashboardOpen ? 'is-active' : ''}`}
-          onClick={dashboardOpen ? handleCloseDashboard : handleOpenDashboard}
-          aria-label={dashboardOpen ? 'Tutup laporan & jadwal' : 'Buka laporan & jadwal'}
+          className="header-btn"
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Buka pengaturan"
+          title="Pengaturan"
         >
-          <Icon name="dashboard" size={21} />
+          <Icon name="settings" size={21} />
         </button>
       </header>
 
       <main className="app-main">
-        {dashboardOpen ? (
-          <DashboardPage onOpenDate={handleOpenPackageDate} />
+        {tab === 'dashboard' && routeOpen ? (
+          <RoutePage
+            key={routeFocus ? `focus-${routeFocus.ts}` : 'route'}
+            onOpenDetail={openDetail}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onStartNavigation={handleStartNavigation}
+            focus={routeFocus}
+            onBack={() => {
+              setRouteOpen(false)
+              setRouteFocus(null)
+            }}
+          />
         ) : (
           <>
             {tab === 'map' ? (
@@ -598,26 +613,23 @@ export default function App() {
                 onEnsureDeliveries={handleEnsureDeliveries}
               />
             ) : null}
-            {tab === 'route' ? (
-              <RoutePage
-                key={routeFocus ? `focus-${routeFocus.ts}` : 'route'}
+            {tab === 'dashboard' ? (
+              <DashboardPage
+                onOpenDate={handleOpenPackageDate}
+                onOpenRoute={handleOpenRoute}
+                onOpenTab={handleTabChange}
                 onOpenDetail={openDetail}
-                onOpenSettings={() => setSettingsOpen(true)}
-                onStartNavigation={handleStartNavigation}
-                focus={routeFocus}
               />
             ) : null}
           </>
         )}
       </main>
 
-      {!dashboardOpen ? (
-        <BottomNav
-          tab={tab}
-          onChange={handleTabChange}
-          activeCount={todayActiveCount}
-        />
-      ) : null}
+      <BottomNav
+        tab={tab}
+        onChange={handleTabChange}
+        activeCount={todayActiveCount}
+      />
 
       <DetailSheet
         pkg={detailPkg}
