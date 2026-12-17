@@ -5,7 +5,10 @@ OpenStreetMap, susun daftar pengantaran harian dan rute terdekat, navigasi
 utama di dalam aplikasi dengan petunjuk suara (Google Maps hanya cadangan
 kecil; navigasi internal butuh internet untuk peta dan rute jalan dan tidak
 menampilkan kemacetan langsung), catat status dan foto bukti, serta kelola nominal COD
-per paket (total terkumpul dan belum ditagih tampil di daftar paket).
+per paket (total terkumpul dan belum ditagih tampil di daftar paket),
+foto resi yang dibaca OCR di perangkat untuk mengisi form penerima dan
+paket, jadwal ulang paket gagal dengan riwayat percobaan, serta mode
+hemat baterai navigasi.
 
 ## Menjalankan
 
@@ -55,6 +58,21 @@ Bermasalah atau nomor HP sudah dipakai penerima lain. Sheet penerima dari
 tab Peta adalah mode antar yang ringkas (alamat, paket hari ini,
 Telepon/WhatsApp/Navigasi), sedangkan dari tab Penerima menampilkan data
 lengkap.
+
+Tombol Foto resi membuka kamera atau galeri dan membaca label memakai
+Tesseract.js bahasa Indonesia dan Inggris yang dimuat malas dari CDN
+resmi tesseract.js saat fitur pertama dipakai, jadi bundle awal tetap
+ringan dan tidak ada file data bahasa besar di repo. Foto tidak dikirim
+ke server mana pun. Hasil bacaan hanya mengisi form untuk diperiksa
+kurir, tidak langsung tersimpan; nomor tersamar tidak diisi sebagai
+nomor HP dan nomor pengirim tidak dipakai sebagai nomor penerima.
+Usulan titik dari alamat memakai Nominatim OpenStreetMap dan wajib
+dikonfirmasi kurir di peta sebelum simpan. Setelah satu paket tersimpan
+ada tombol Foto resi berikutnya. Paket gagal bisa dijadwalkan ulang ke
+besok atau tanggal pilihan, riwayat percobaan antar ikut backup JSON.
+Mode hemat baterai navigasi memperlambat GPS saat jauh dan kembali
+presisi dekat belokan atau tujuan; penghematan bergantung perangkat dan
+browser.
 
 ## Deploy (GitHub Pages)
 

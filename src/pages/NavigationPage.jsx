@@ -30,9 +30,14 @@ const REROUTE_DELAY_MS = 6000
 const ARRIVAL_METERS = 35
 
 export default function NavigationPage({ pkg, destinationOnly = false, onClose, onNext }) {
-  const { packages, setStatus, updatePackage } = usePackages()
+  const { packages, settings, setStatus, updatePackage, setBatterySaver } =
+    usePackages()
   const { notify } = useToast()
-  const live = useLiveLocation(true)
+  const [preciseMode, setPreciseMode] = useState(true)
+  const live = useLiveLocation(true, {
+    batterySaver: settings.batterySaver === true,
+    precise: preciseMode,
+  })
   const [route, setRoute] = useState(null)
   const [rerouting, setRerouting] = useState(false)
   const [routeError, setRouteError] = useState('')
@@ -156,6 +161,19 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
   const targetDistance = live.position
     ? distanceMeters(live.position, pkg)
     : null
+
+  useEffect(() => {
+    const farFromDestination = remaining > 500
+    const farFromTurn = !nextInfo || nextInfo.distance > 250
+    const desired = !(
+      settings.batterySaver &&
+      farFromDestination &&
+      farFromTurn &&
+      !arrived
+    )
+    const timer = setTimeout(() => setPreciseMode(desired), 0)
+    return () => clearTimeout(timer)
+  }, [settings.batterySaver, remaining, nextInfo, arrived])
   const initialLoading =
     Boolean(live.position) && !route && !routeError && !live.error
 
@@ -305,8 +323,7 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
       notify('Pilih alasan gagal antar.', 'error')
       return
     }
-    setStatus(pkg.id, 'failed')
-    updatePackage(pkg.id, { failureReason: failReason })
+    updatePackage(pkg.id, { status: 'failed', failureReason: failReason })
     notify(`${pkg.name} ditandai gagal antar.`)
     setFailOpen(false)
     onClose()
@@ -362,6 +379,7 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
         follow={Boolean(live.position)}
         followZoom={17}
         autoFit={false}
+        reducedMotion={settings.batterySaver === true && !preciseMode}
       />
 
       <div className="nav-top">
@@ -423,6 +441,13 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
           </div>
         ) : null}
 
+        {settings.batterySaver ? (
+          <p className="nav-warning">
+            {preciseMode
+              ? 'Hemat baterai aktif, GPS presisi karena dekat belokan atau tujuan.'
+              : 'Hemat baterai aktif, pembaruan GPS diperlambat selama masih jauh. Penghematan bergantung perangkat dan browser.'}
+          </p>
+        ) : null}
         {offlineMode ? (
           <p className="nav-warning">
             {offlineMode === 'cache'
@@ -479,6 +504,23 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
               Gagal antar
             </button>
           ) : null}
+          <button
+            type="button"
+            className={`btn btn--sm ${settings.batterySaver ? 'btn--accent' : 'btn--ghost'}`}
+            onClick={() => {
+              const next = !settings.batterySaver
+              setBatterySaver(next)
+              notify(
+                next
+                  ? 'Hemat baterai aktif. GPS diperlambat saat masih jauh.'
+                  : 'Hemat baterai mati. GPS selalu presisi.',
+              )
+            }}
+            aria-pressed={settings.batterySaver === true}
+          >
+            <Icon name="battery" size={16} />
+            Hemat baterai {settings.batterySaver ? 'aktif' : 'mati'}
+          </button>
           <button
             type="button"
             className="btn btn--ghost btn--sm"

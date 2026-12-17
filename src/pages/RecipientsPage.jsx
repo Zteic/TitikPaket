@@ -12,6 +12,7 @@ import { todayKey } from '../lib/schedule'
 export default function RecipientsPage({
   onOpenDetail,
   onEnsureDeliveries,
+  onOpenLabelScan,
 }) {
   const { recipients, packages, myPos, locate, locating } = usePackages()
   const { notify } = useToast()
@@ -167,6 +168,14 @@ export default function RecipientsPage({
           </p>
         </div>
         <div className="page-actions">
+          <button
+            type="button"
+            className="btn btn--accent btn--sm"
+            onClick={onOpenLabelScan}
+          >
+            <Icon name="camera" size={16} />
+            Foto resi
+          </button>
           {selectionMode ? (
             <button
               type="button"

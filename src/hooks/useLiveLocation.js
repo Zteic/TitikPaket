@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { distanceMeters } from '../lib/geo'
 
 const UNSUPPORTED = 'Perangkat ini tidak mendukung GPS.'
 
-export default function useLiveLocation(enabled = true) {
+export default function useLiveLocation(enabled = true, options = {}) {
+  const batterySaver = options.batterySaver === true
+  const precise = options.precise !== false
+  const relaxed = batterySaver && !precise
   const [position, setPosition] = useState(null)
   const [error, setError] = useState(() =>
     typeof navigator === 'undefined' || !navigator.geolocation ? UNSUPPORTED : '',
   )
   const watchRef = useRef(null)
+  const lastEmitRef = useRef({ at: 0, lat: null, lng: null })
 
   const stop = useCallback(() => {
     if (watchRef.current !== null) {
@@ -27,7 +32,7 @@ export default function useLiveLocation(enabled = true) {
 
     watchRef.current = navigator.geolocation.watchPosition(
       (next) => {
-        setPosition({
+        const candidate = {
           lat: next.coords.latitude,
           lng: next.coords.longitude,
           accuracy: next.coords.accuracy,
@@ -36,7 +41,21 @@ export default function useLiveLocation(enabled = true) {
             : null,
           speed: Number.isFinite(next.coords.speed) ? next.coords.speed : null,
           ts: next.timestamp || Date.now(),
-        })
+        }
+        if (relaxed) {
+          const now = Date.now()
+          const last = lastEmitRef.current
+          const moved =
+            last.lat === null
+              ? Infinity
+              : distanceMeters({ lat: last.lat, lng: last.lng }, candidate)
+          // Saat jauh dari tujuan, posisi cukup diperbarui tiap 8 detik
+          // atau setelah bergerak 35 meter. Dekat belokan dan tujuan,
+          // mode presisi mengambil alih tanpa jeda ini.
+          if (now - last.at < 8000 && moved < 35) return
+          lastEmitRef.current = { at: now, lat: candidate.lat, lng: candidate.lng }
+        }
+        setPosition(candidate)
         setError('')
       },
       (nextError) => {
@@ -50,13 +69,19 @@ export default function useLiveLocation(enabled = true) {
             : nextError.message || 'Sinyal GPS tidak tersedia.',
         )
       },
-      {
-        enableHighAccuracy: true,
-        maximumAge: 2000,
-        timeout: 20000,
-      },
+      relaxed
+        ? {
+            enableHighAccuracy: false,
+            maximumAge: 10000,
+            timeout: 30000,
+          }
+        : {
+            enableHighAccuracy: true,
+            maximumAge: 2000,
+            timeout: 20000,
+          },
     )
-  }, [])
+  }, [relaxed])
 
   const start = useCallback(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {

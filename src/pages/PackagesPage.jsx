@@ -10,7 +10,7 @@ import { summarizeCod } from '../lib/reporting'
 import { aggregateRatingsByRecipient } from '../lib/rating'
 import { formatRupiah } from '../lib/utils'
 
-export default function PackagesPage({ onOpenDetail, datePreset }) {
+export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan }) {
   const {
     packages,
     recipients,
@@ -163,6 +163,16 @@ export default function PackagesPage({ onOpenDetail, datePreset }) {
         <div>
           <h1>Daftar paket</h1>
           <p className="page-sub">Kelola pengantaran dan urutan antar.</p>
+        </div>
+        <div className="page-actions">
+          <button
+            type="button"
+            className="btn btn--accent btn--sm"
+            onClick={onOpenLabelScan}
+          >
+            <Icon name="camera" size={16} />
+            Foto resi
+          </button>
         </div>
       </div>
 

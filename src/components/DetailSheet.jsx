@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
 import ProofPhotoButton from './ProofPhotoButton'
@@ -6,7 +7,10 @@ import StatusPicker from './StatusPicker'
 import RatingControl, { RatingBadge } from './RatingControl'
 import { FAILURE_REASONS } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
-import { formatScheduleDate } from '../lib/schedule'
+import { formatScheduleDate, tomorrowKey } from '../lib/schedule'
+import { attemptLabel } from '../lib/attempts'
+import { usePackages } from '../context/packagesContext'
+import { useToast } from '../context/toastContext'
 import { telLink, waLink, formatDate, formatRupiah } from '../lib/utils'
 
 export default function DetailSheet({
@@ -25,6 +29,9 @@ export default function DetailSheet({
   recipientAggregate,
   myPos,
 }) {
+  const { reschedulePackage } = usePackages()
+  const { notify } = useToast()
+  const [rescheduleDate, setRescheduleDate] = useState(tomorrowKey())
   if (!pkg) return null
   const distance = myPos ? distanceMeters(myPos, pkg) : null
   const active = isActiveDelivery(pkg)
@@ -64,6 +71,15 @@ export default function DetailSheet({
           <Icon name="package" size={17} />
           <p>{pkg.quantity} paket</p>
         </div>
+
+        {pkg.trackingNumber ? (
+          <div className="detail-row">
+            <Icon name="package" size={17} />
+            <p>
+              No. resi <strong>{pkg.trackingNumber}</strong>
+            </p>
+          </div>
+        ) : null}
 
         {pkg.codAmount > 0 ? (
           <div className="detail-row detail-row--cod">
@@ -138,6 +154,63 @@ export default function DetailSheet({
               ))}
             </select>
           </label>
+        ) : null}
+
+        {pkg.status === 'failed' ? (
+          <div className="reschedule-box">
+            <span className="field-label">Jadwalkan ulang pengantaran</span>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn--accent btn--sm"
+                onClick={() => {
+                  if (reschedulePackage(pkg.id, tomorrowKey())) {
+                    notify(`${pkg.name} dijadwalkan ulang besok.`)
+                    onClose()
+                  }
+                }}
+              >
+                <Icon name="calendar" size={16} />
+                Besok
+              </button>
+              <input
+                type="date"
+                value={rescheduleDate}
+                min={tomorrowKey()}
+                onChange={(event) => setRescheduleDate(event.target.value)}
+                aria-label="Pilih tanggal jadwal ulang"
+              />
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                disabled={!rescheduleDate}
+                onClick={() => {
+                  if (reschedulePackage(pkg.id, rescheduleDate)) {
+                    notify(
+                      `${pkg.name} dijadwalkan ulang ${formatScheduleDate(rescheduleDate)}.`,
+                    )
+                    onClose()
+                  }
+                }}
+              >
+                Jadwalkan
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {pkg.attempts?.length ? (
+          <div className="attempts-box">
+            <span className="field-label">Riwayat percobaan antar</span>
+            <ul className="attempts-list">
+              {[...pkg.attempts].reverse().map((attempt) => (
+                <li key={attempt.id}>
+                  <span>{formatScheduleDate(attempt.date)}</span>
+                  <strong>{attemptLabel(attempt)}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
 
         {!active && recipient ? (

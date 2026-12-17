@@ -4,7 +4,7 @@ import { normalizePhone } from './utils'
 function matches(entity, q, phoneQuery) {
   if (!q) return true
   const phone = String(entity.phone || '')
-  const haystack = [entity.name, phone, entity.address, entity.note]
+  const haystack = [entity.name, phone, entity.address, entity.note, entity.trackingNumber]
     .join(' ')
     .toLowerCase()
   if (haystack.includes(q)) return true

@@ -111,6 +111,20 @@ const PATHS = {
       <circle cx="12" cy="13" r="3.5" />
     </>
   ),
+  image: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="m5 17 4.5-4.5 3 3L16 12l3 3" />
+    </>
+  ),
+  battery: (
+    <>
+      <rect x="2" y="8" width="17" height="8" rx="2" />
+      <path d="M22 11v2" />
+      <path d="M6 11v2M10 11v2" />
+    </>
+  ),
   chevronRight: <path d="m9 6 6 6-6 6" />,
   chevronLeft: <path d="m15 6-6 6 6 6" />,
   eyeOff: (

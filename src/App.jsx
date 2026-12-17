@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import BottomNav from './components/BottomNav'
 import DetailSheet from './components/DetailSheet'
 import GuideSheet from './components/GuideSheet'
+import LabelScanSheet from './components/LabelScanSheet'
 import Icon from './components/Icon'
 import PackageForm from './components/PackageForm'
 import RecipientDetailSheet from './components/RecipientDetailSheet'
@@ -39,6 +40,7 @@ export default function App() {
     removePackage,
     setStatus,
     addRecipient,
+    addPackage,
     updateRecipient,
     removeRecipient,
     ensureTodayDeliveries,
@@ -68,6 +70,7 @@ export default function App() {
   const [routeOpen, setRouteOpen] = useState(false)
   const [packageDatePreset, setPackageDatePreset] = useState(null)
   const [routeFocus, setRouteFocus] = useState(null)
+  const [labelScanOpen, setLabelScanOpen] = useState(false)
   const migrationNotified = useRef(false)
 
   useEffect(() => {
@@ -309,6 +312,53 @@ export default function App() {
     updatePackage(form.id, data)
     setForm(null)
     notify('Paket diperbarui.')
+  }
+
+  const handleSaveLabelScan = (data) => {
+    const key = recipientKey(data)
+    const existing =
+      recipients.find((item) => item.id === data.existingId) ||
+      recipients.find((item) => recipientKey(item) === key)
+    let recipientId = existing?.id || null
+    const recipientData = {
+      name: data.name,
+      phone: data.phone,
+      address: data.address,
+      note: existing?.note || '',
+      lat: data.lat,
+      lng: data.lng,
+      archivedAt: null,
+    }
+    if (existing) {
+      updateRecipient(existing.id, recipientData)
+    } else {
+      const created = addRecipient(recipientData)
+      recipientId = created?.id || null
+    }
+    const createdPackage = addPackage({
+      name: data.name,
+      phone: data.phone,
+      address: data.address,
+      note: data.note,
+      status: 'pending',
+      lat: data.lat,
+      lng: data.lng,
+      recipientId,
+      deliveryDate: data.deliveryDate,
+      quantity: data.quantity,
+      codAmount: data.codAmount,
+      trackingNumber: data.trackingNumber,
+    })
+    if (!createdPackage) {
+      notify('Paket dari foto resi gagal disimpan.', 'error')
+      return false
+    }
+    notify(
+      existing?.archivedAt
+        ? 'Paket tersimpan dan penerima dipulihkan dari arsip.'
+        : 'Paket dari foto resi tersimpan.',
+    )
+    return true
   }
 
   const handleMovePin = () => {
@@ -642,16 +692,19 @@ export default function App() {
                 key={packageDatePreset ? `preset-${packageDatePreset.ts}` : 'default'}
                 onOpenDetail={openDetail}
                 datePreset={packageDatePreset}
+                onOpenLabelScan={() => setLabelScanOpen(true)}
               />
             ) : null}
             {tab === 'recipients' ? (
               <RecipientsPage
                 onOpenDetail={openRecipientDetail}
                 onEnsureDeliveries={handleEnsureDeliveries}
+                onOpenLabelScan={() => setLabelScanOpen(true)}
               />
             ) : null}
             {tab === 'dashboard' ? (
               <DashboardPage
+                onOpenLabelScan={() => setLabelScanOpen(true)}
                 onOpenDate={handleOpenPackageDate}
                 onOpenRoute={handleOpenRoute}
                 onOpenTab={handleTabChange}
@@ -735,6 +788,14 @@ export default function App() {
           onPickOnMap={handlePickRecipientOnMap}
         />
       ) : null}
+
+      <LabelScanSheet
+        open={labelScanOpen}
+        recipients={recipients}
+        myPos={myPos}
+        onClose={() => setLabelScanOpen(false)}
+        onSave={handleSaveLabelScan}
+      />
 
       <SettingsSheet
         open={settingsOpen}

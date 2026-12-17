@@ -46,6 +46,31 @@ export default function GuideSheet({ open, onClose }) {
             </li>
             <li>
               <span className="guide-step-icon">
+                <Icon name="camera" size={19} />
+              </span>
+              <div>
+                <strong>Foto resi untuk isi form otomatis</strong>
+                <p>
+                  Tekan Foto resi di Dashboard, Paket, atau Penerima, lalu foto
+                  label atau pilih dari galeri. Foto dibaca di perangkat ini
+                  dan tidak dikirim ke server; pemakaian pertama butuh
+                  internet untuk mengunduh mesin pembaca teks sekitar 8 MB
+                  sekali, lalu tersimpan di perangkat dan pemakaian
+                  berikutnya memakai cache selama data situs tidak
+                  dibersihkan. Foto resi diperkecil sebelum dibaca dan tidak
+                  disimpan permanen. Nama, alamat, nomor HP,
+                  COD, dan nomor resi yang terbaca mengisi form, tetapi belum
+                  tersimpan. Periksa dan koreksi dulu karena OCR bisa salah
+                  baca, nomor tersamar tidak diisi sebagai nomor HP, dan nomor
+                  pengirim tidak dipakai sebagai nomor penerima. Titik pin
+                  dari alamat hanya usulan dari OpenStreetMap, wajib diperiksa
+                  dan dikonfirmasi di peta sebelum simpan. Setelah simpan ada
+                  tombol Foto resi berikutnya untuk paket selanjutnya.
+                </p>
+              </div>
+            </li>
+            <li>
+              <span className="guide-step-icon">
                 <Icon name="route" size={19} />
               </span>
               <div>
@@ -58,7 +83,15 @@ export default function GuideSheet({ open, onClose }) {
                   internal gagal atau Anda membutuhkannya. Navigasi internal
                   butuh internet untuk peta dan rute jalan, dan tidak
                   menampilkan kemacetan langsung. Saat membuka Peta, pin
-                  pengiriman hari ini selalu aktif lebih dulu.
+                  pengiriman hari ini selalu aktif lebih dulu. Di halaman
+                  navigasi ada tombol Hemat baterai: saat aktif dan tujuan
+                  masih jauh, pembaruan GPS diperlambat dan animasi peta
+                  dikurangi, lalu kembali presisi saat dekat belokan atau
+                  tujuan. Penghematan bergantung perangkat dan browser, layar
+                  tetap menyala seperti biasa. Paket gagal antar bisa
+                  dijadwalkan ulang sekali ketuk ke besok atau tanggal lain
+                  dari detail paket atau Dashboard, dan riwayat percobaan
+                  antar tersimpan di detail paket serta riwayat penerima.
                 </p>
               </div>
             </li>
