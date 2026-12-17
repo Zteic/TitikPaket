@@ -1,4 +1,4 @@
-# KurirPin — Pin Point Kurir
+# KurirPin: Pin Point Kurir
 
 Aplikasi PWA offline untuk kurir paket: tandai lokasi penerima di peta
 OpenStreetMap, susun daftar pengantaran harian dan rute terdekat, navigasi
@@ -23,14 +23,15 @@ npm run preview
 ## Data
 
 Paket, penerima, dan pengaturan tersimpan offline di perangkat
-(localStorage); foto bukti dan foto penerima tersimpan di IndexedDB dan tidak
-ikut file backup JSON. Buat backup rutin dari Pengaturan di halaman Rute,
+(localStorage); foto bukti dan foto penerima (maksimal 5 foto patokan per penerima,
+ketuk untuk lihat full-screen dan geser ke foto lain) tersimpan di
+IndexedDB dan tidak ikut file backup JSON. Buat backup rutin dari Pengaturan di halaman Rute,
 dan ekspor laporan CSV dari halaman Laporan & jadwal.
 
 Nominal COD lama yang tertulis di catatan paket (mis. `COD Rp85.000`) otomatis
 dibaca menjadi nominal terstruktur saat data dimuat.
 
-Setiap pengiriman selesai bisa dinilai kurir per pesanan — Lancar, Oke,
+Setiap pengiriman selesai bisa dinilai kurir per pesanan: Lancar, Oke,
 atau Bermasalah, lengkap dengan label alasan opsional. Penilaian
 keseluruhan penerima adalah agregat 5 penilaian pesanan terakhir: merah
 Bermasalah hanya bila minimal 2 dari 5 bermasalah, hijau Lancar bila

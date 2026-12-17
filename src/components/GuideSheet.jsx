@@ -26,7 +26,7 @@ export default function GuideSheet({ open, onClose }) {
                 <strong>Tandai lokasi penerima</strong>
                 <p>
                   Tap peta atau tombol tambah untuk menyimpan pin. Nama, alamat,
-                  dan foto rumah/penerima bisa diisi dari sheet Tambah pin.
+                  dan foto penerima/rumah/patokan (maksimal 5 foto) bisa diisi dari sheet Tambah pin atau data penerima. Ketuk foto untuk melihat besar, lalu geser atau pakai panah untuk foto berikutnya.
                 </p>
               </div>
             </li>
@@ -82,16 +82,25 @@ export default function GuideSheet({ open, onClose }) {
               </span>
               <div>
                 <strong>Pin</strong>
-                <span>Menampilkan semua pin tersimpan.</span>
+                <span>Menampilkan semua pin penerima tersimpan.</span>
               </div>
             </div>
             <div className="guide-key">
               <span className="guide-key-icon">
-                <Icon name="clock" size={17} />
+                <Icon name="calendar" size={17} />
               </span>
               <div>
-                <strong>Jam</strong>
-                <span>Hanya pin yang akan dikirim hari ini atau seterusnya.</span>
+                <strong>Hari ini</strong>
+                <span>Hanya pin yang diantar hari ini.</span>
+              </div>
+            </div>
+            <div className="guide-key">
+              <span className="guide-key-icon">
+                <Icon name="eyeOff" size={17} />
+              </span>
+              <div>
+                <strong>Sembunyikan pin</strong>
+                <span>Menghilangkan semua pin penerima dari peta.</span>
               </div>
             </div>
             <div className="guide-key">
@@ -139,7 +148,7 @@ export default function GuideSheet({ open, onClose }) {
             ditampilkan ke penerima. Di data penerima juga ada{' '}
             <strong>catatan pribadi kurir</strong> yang tidak ikut ekspor, dan
             tombol <strong>Arsipkan</strong> untuk penerima yang sudah pindah
-            atau lama tidak memesan — riwayatnya tetap tersimpan dan bisa
+            atau lama tidak memesan. Riwayatnya tetap tersimpan dan bisa
             dipulihkan dari filter Arsip. Saat menginput paket, aplikasi
             mengingatkan bila agregat penerima Bermasalah atau nomor HP
             sudah dipakai penerima lain. Mengetuk pin di tab Peta membuka

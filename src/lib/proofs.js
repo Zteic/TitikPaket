@@ -3,6 +3,8 @@ const PROOF_STORE = 'photos'
 const RECIPIENT_STORE = 'recipientPhotos'
 const DB_VERSION = 2
 
+export const MAX_RECIPIENT_PHOTOS = 5
+
 let dbPromise = null
 
 function getDb() {
@@ -51,6 +53,16 @@ async function getBlob(storeName, key, errorMessage) {
   })
 }
 
+async function getValue(storeName, key, errorMessage) {
+  const db = await getDb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly')
+    const request = tx.objectStore(storeName).get(key)
+    request.onsuccess = () => resolve(request.result ?? null)
+    request.onerror = () => reject(request.error || new Error(errorMessage))
+  })
+}
+
 async function removeBlob(storeName, key, errorMessage) {
   const db = await getDb()
   await new Promise((resolve, reject) => {
@@ -83,12 +95,36 @@ export function removeProof(packageId) {
   return removeBlob(PROOF_STORE, packageId, 'Gagal menghapus foto bukti.')
 }
 
-export function saveRecipientPhoto(recipientId, blob) {
-  return putBlob(RECIPIENT_STORE, recipientId, blob, 'Gagal menyimpan foto penerima.')
+// Foto penerima kini berupa daftar maksimal 5 foto. Data lama yang
+// tersimpan sebagai satu Blob tunggal dimigrasi menjadi foto pertama.
+export function normalizeRecipientPhotos(value) {
+  if (value instanceof Blob) return [value]
+  if (!Array.isArray(value)) return []
+  return value.filter((item) => item instanceof Blob).slice(0, MAX_RECIPIENT_PHOTOS)
 }
 
-export function loadRecipientPhoto(recipientId) {
-  return getBlob(RECIPIENT_STORE, recipientId, 'Gagal memuat foto penerima.')
+export async function saveRecipientPhotos(recipientId, blobs) {
+  const photos = normalizeRecipientPhotos(blobs)
+  if (!photos.length) {
+    await removeBlob(RECIPIENT_STORE, recipientId, 'Gagal menghapus foto penerima.')
+    return photos
+  }
+  await putBlob(RECIPIENT_STORE, recipientId, photos, 'Gagal menyimpan foto penerima.')
+  return photos
+}
+
+export async function loadRecipientPhotos(recipientId) {
+  const value = await getValue(RECIPIENT_STORE, recipientId, 'Gagal memuat foto penerima.')
+  return normalizeRecipientPhotos(value)
+}
+
+export function saveRecipientPhoto(recipientId, blob) {
+  return saveRecipientPhotos(recipientId, blob ? [blob] : [])
+}
+
+export async function loadRecipientPhoto(recipientId) {
+  const photos = await loadRecipientPhotos(recipientId)
+  return photos[0] || null
 }
 
 export function removeRecipientPhoto(recipientId) {
