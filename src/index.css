@@ -3767,3 +3767,186 @@ html[data-theme='dark'] .detail-row--cod > svg {
 html[data-theme='dark'] .chip:hover:not(.is-active) {
   border-color: #3a4b65;
 }
+
+/* ---------- Rating penerima (manual oleh kurir) ---------- */
+
+.rcp-card {
+  border-left: 5px solid #94a3b8;
+}
+
+.rcp-card--lancar {
+  border-left-color: #10b981;
+  background: linear-gradient(rgba(16, 185, 129, 0.07), rgba(16, 185, 129, 0.07)), var(--surface);
+}
+
+.rcp-card--oke {
+  border-left-color: #f97316;
+  background: linear-gradient(rgba(249, 115, 22, 0.07), rgba(249, 115, 22, 0.07)), var(--surface);
+}
+
+.rcp-card--bermasalah {
+  border-left-color: #ef4444;
+  background: linear-gradient(rgba(239, 68, 68, 0.07), rgba(239, 68, 68, 0.07)), var(--surface);
+}
+
+.rcp-title {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.rcp-title h3 {
+  margin-right: auto;
+}
+
+.rating-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 0.65625rem;
+  font-weight: 750;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.rating-badge--lancar { color: #047857; background: #d1fae5; }
+.rating-badge--oke { color: #c2410c; background: #ffedd5; }
+.rating-badge--bermasalah { color: #b91c1c; background: #fee2e2; }
+.rating-badge--belum { color: #475569; background: #e2e8f0; }
+
+.rating-control {
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.rating-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.rating-label {
+  margin-bottom: 0;
+}
+
+.rating-reset {
+  font-size: 0.75rem;
+}
+
+.rating-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.rating-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 6px;
+  font-size: 0.8125rem;
+  font-weight: 750;
+  color: var(--text-2);
+  cursor: pointer;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.rating-option--lancar { color: #047857; }
+.rating-option--oke { color: #c2410c; }
+.rating-option--bermasalah { color: #b91c1c; }
+
+.rating-option--lancar.is-active {
+  color: #065f46;
+  background: #d1fae5;
+  border-color: #10b981;
+}
+
+.rating-option--oke.is-active {
+  color: #9a3412;
+  background: #ffedd5;
+  border-color: #f97316;
+}
+
+.rating-option--bermasalah.is-active {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #ef4444;
+}
+
+.rating-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.rating-tag {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--text-2);
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.rating-tag.is-active {
+  color: #f8fafc;
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.rating-note {
+  margin-top: 10px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+html[data-theme='dark'] .rating-badge--lancar { color: #6ee7b7; background: rgba(16, 185, 129, 0.18); }
+html[data-theme='dark'] .rating-badge--oke { color: #fdba74; background: rgba(249, 115, 22, 0.18); }
+html[data-theme='dark'] .rating-badge--bermasalah { color: #fca5a5; background: rgba(239, 68, 68, 0.18); }
+html[data-theme='dark'] .rating-badge--belum { color: #cbd5e1; background: rgba(148, 163, 184, 0.2); }
+
+html[data-theme='dark'] .rating-option--lancar { color: #6ee7b7; }
+html[data-theme='dark'] .rating-option--oke { color: #fdba74; }
+html[data-theme='dark'] .rating-option--bermasalah { color: #fca5a5; }
+
+html[data-theme='dark'] .rating-option--lancar.is-active {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+}
+
+html[data-theme='dark'] .rating-option--oke.is-active {
+  color: #fed7aa;
+  background: rgba(249, 115, 22, 0.22);
+  border-color: #f97316;
+}
+
+html[data-theme='dark'] .rating-option--bermasalah.is-active {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.22);
+  border-color: #ef4444;
+}
+
+html[data-theme='dark'] .rating-tag.is-active {
+  color: #0f172a;
+  background: #e2e8f0;
+  border-color: #e2e8f0;
+}

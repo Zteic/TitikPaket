@@ -3,6 +3,7 @@ import RecipientCard from '../components/RecipientCard'
 import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
+import { RECIPIENT_RATING_ORDER, RECIPIENT_RATINGS } from '../lib/constants'
 import { distanceMeters } from '../lib/geo'
 import { searchRecipients } from '../lib/search'
 import { todayKey } from '../lib/schedule'
@@ -17,6 +18,7 @@ export default function RecipientsPage({
   const [selectedIds, setSelectedIds] = useState([])
   const [selectionMode, setSelectionMode] = useState(false)
   const [sortMode, setSortMode] = useState('name')
+  const [ratingFilter, setRatingFilter] = useState('all')
 
   const statsMap = useMemo(() => {
     const map = new Map()
@@ -50,8 +52,28 @@ export default function RecipientsPage({
     return map
   }, [packages])
 
+  const ratingCounts = useMemo(() => {
+    const counts = { all: recipients.length, belum: 0 }
+    RECIPIENT_RATING_ORDER.forEach((key) => {
+      counts[key] = 0
+    })
+    recipients.forEach((recipient) => {
+      if (RECIPIENT_RATINGS[recipient.rating]) counts[recipient.rating] += 1
+      else counts.belum += 1
+    })
+    return counts
+  }, [recipients])
+
   const visible = useMemo(() => {
-    const list = searchRecipients(recipients, query)
+    const searched = searchRecipients(recipients, query)
+    const list =
+      ratingFilter === 'all'
+        ? searched
+        : searched.filter((recipient) =>
+            ratingFilter === 'belum'
+              ? !RECIPIENT_RATINGS[recipient.rating]
+              : recipient.rating === ratingFilter,
+          )
     if (sortMode === 'distance' && myPos) {
       return [...list].sort(
         (a, b) =>
@@ -60,7 +82,7 @@ export default function RecipientsPage({
       )
     }
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'id'))
-  }, [recipients, query, sortMode, myPos])
+  }, [recipients, query, ratingFilter, sortMode, myPos])
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
   const selectedRecipients = useMemo(
@@ -184,6 +206,49 @@ export default function RecipientsPage({
         ) : null}
       </div>
 
+      <div className="chips" role="group" aria-label="Filter penilaian penerima">
+        <button
+          type="button"
+          className={`chip ${ratingFilter === 'all' ? 'is-active' : ''}`}
+          aria-pressed={ratingFilter === 'all'}
+          onClick={() => setRatingFilter('all')}
+        >
+          Semua
+          <span className="chip-count">{ratingCounts.all}</span>
+        </button>
+        {RECIPIENT_RATING_ORDER.map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={`chip ${ratingFilter === key ? 'is-active' : ''}`}
+            aria-pressed={ratingFilter === key}
+            onClick={() => setRatingFilter(key)}
+          >
+            <span
+              className="chip-dot"
+              style={{ background: RECIPIENT_RATINGS[key].color }}
+              aria-hidden="true"
+            />
+            {RECIPIENT_RATINGS[key].label}
+            <span className="chip-count">{ratingCounts[key]}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          className={`chip ${ratingFilter === 'belum' ? 'is-active' : ''}`}
+          aria-pressed={ratingFilter === 'belum'}
+          onClick={() => setRatingFilter('belum')}
+        >
+          <span
+            className="chip-dot"
+            style={{ background: '#94a3b8' }}
+            aria-hidden="true"
+          />
+          Belum dinilai
+          <span className="chip-count">{ratingCounts.belum}</span>
+        </button>
+      </div>
+
       {selectionMode && visible.length > 1 ? (
         <div className="select-all">
           <label className="check-wrap">
@@ -211,7 +276,9 @@ export default function RecipientsPage({
           <p>
             {recipients.length === 0
               ? 'Tap peta untuk menyimpan pin penerima pertama, lalu data akan muncul di sini.'
-              : 'Coba kata kunci lain atau potongan nomor telepon.'}
+              : ratingFilter !== 'all'
+                ? 'Tidak ada penerima dengan penilaian ini. Coba filter lain.'
+                : 'Coba kata kunci lain atau potongan nomor telepon.'}
           </p>
         </div>
       ) : (

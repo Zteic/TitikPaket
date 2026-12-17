@@ -118,6 +118,21 @@ export default function GuideSheet({ open, onClose }) {
         <div className="divider" />
 
         <section>
+          <h3 className="section-title">Penilaian penerima</h3>
+          <p className="note">
+            Di tab Penerima, warna card menunjukkan penilaian Anda sebagai
+            kurir: <strong>hijau Lancar</strong>, <strong>oranye Oke</strong>,{' '}
+            <strong>merah Bermasalah</strong>, dan abu-abu Belum dinilai. Nilai
+            dari detail penerima dengan satu ketuk, tambahkan label alasan
+            bila perlu, dan gunakan filter warna untuk menyaring daftar.
+            Penilaian ini pribadi, tidak dihitung otomatis dari data order,
+            dan tidak ditampilkan ke penerima.
+          </p>
+        </section>
+
+        <div className="divider" />
+
+        <section>
           <h3 className="section-title">Status pengantaran</h3>
           <div className="guide-status-list">
             {STATUS_ORDER.map((key) => (

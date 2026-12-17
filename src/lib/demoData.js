@@ -22,6 +22,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Rumah pagar hijau, sebelah pos ronda',
     lat: -6.1754,
     lng: 106.8272,
+    rating: 'lancar',
+    ratingTags: ['ramah', 'mudah-ditemui'],
+    ratedDaysAgo: -1,
   },
   {
     key: 'siti',
@@ -31,6 +34,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Kantor lantai 12, titip resepsionis',
     lat: -6.2252,
     lng: 106.8098,
+    rating: 'lancar',
+    ratingTags: ['minta-titip'],
+    ratedDaysAgo: -2,
   },
   {
     key: 'andi',
@@ -40,6 +46,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Titip pos satpam perumahan',
     lat: -6.2263,
     lng: 106.8567,
+    rating: 'oke',
+    ratingTags: ['minta-titip'],
+    ratedDaysAgo: -3,
   },
   {
     key: 'rina',
@@ -49,6 +58,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Biasanya diterima asisten rumah tangga',
     lat: -6.2607,
     lng: 106.8136,
+    rating: 'oke',
+    ratingTags: ['sering-tidak-di-rumah'],
+    ratedDaysAgo: -2,
   },
   {
     key: 'raka',
@@ -58,6 +70,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Rumah cat krem, depan masjid',
     lat: -6.1832,
     lng: 106.8337,
+    rating: 'lancar',
+    ratingTags: ['ramah'],
+    ratedDaysAgo: -1,
   },
   {
     key: 'nadia',
@@ -67,6 +82,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Belum ada nomor rumah, patokan warung',
     lat: -6.1918,
     lng: 106.8391,
+    rating: 'oke',
+    ratingTags: ['alamat-sulit'],
+    ratedDaysAgo: -4,
   },
   {
     key: 'dimas',
@@ -76,6 +94,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Kost pagar biru, kamar lantai 2',
     lat: -6.1896,
     lng: 106.8117,
+    rating: 'bermasalah',
+    ratingTags: ['cod-tidak-siap', 'sulit-dihubungi'],
+    ratedDaysAgo: -3,
   },
   {
     key: 'salsabila',
@@ -85,6 +106,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Rumah pojok, samping laundry',
     lat: -6.2053,
     lng: 106.8162,
+    rating: 'lancar',
+    ratingTags: ['mudah-ditemui'],
+    ratedDaysAgo: -2,
   },
   {
     key: 'fajar',
@@ -94,6 +118,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Kontrakan pagar hitam',
     lat: -6.2296,
     lng: 106.8094,
+    rating: null,
+    ratingTags: [],
+    ratedDaysAgo: null,
   },
   {
     key: 'kirana',
@@ -103,6 +130,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Gedung perkantoran, lobi utama',
     lat: -6.2202,
     lng: 106.8506,
+    rating: null,
+    ratingTags: [],
+    ratedDaysAgo: null,
   },
   {
     key: 'bagas',
@@ -112,6 +142,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Rumah pagar hitam, samping masjid',
     lat: -6.2207,
     lng: 106.8327,
+    rating: 'lancar',
+    ratingTags: ['ramah', 'mudah-ditemui'],
+    ratedDaysAgo: -2,
   },
   {
     key: 'intan',
@@ -121,6 +154,9 @@ export const DEMO_RECIPIENTS = [
     note: 'Rumah kosong siang, titip tetangga',
     lat: -6.2429,
     lng: 106.8393,
+    rating: 'bermasalah',
+    ratingTags: ['sering-tidak-di-rumah'],
+    ratedDaysAgo: -1,
   },
 ]
 
@@ -211,7 +247,16 @@ export function buildDemoData(reference = new Date()) {
   }).sort((a, b) => a.createdAt - b.createdAt)
 
   return {
-    recipients: DEMO_RECIPIENTS.map((item) => ({ ...item })),
+    recipients: DEMO_RECIPIENTS.map((item) => {
+      const { ratedDaysAgo, ...rest } = item
+      return {
+        ...rest,
+        ratedAt:
+          item.rating && ratedDaysAgo !== null
+            ? dateAt(base, ratedDaysAgo, 12)
+            : null,
+      }
+    }),
     packages,
   }
 }

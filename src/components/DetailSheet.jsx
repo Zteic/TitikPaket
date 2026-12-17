@@ -3,6 +3,7 @@ import Icon from './Icon'
 import ProofPhotoButton from './ProofPhotoButton'
 import StatusBadge from './StatusBadge'
 import StatusPicker from './StatusPicker'
+import RatingControl from './RatingControl'
 import { FAILURE_REASONS } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import { formatScheduleDate } from '../lib/schedule'
@@ -20,6 +21,7 @@ export default function DetailSheet({
   onUpdate,
   onOpenRecipient,
   onOpenRoute,
+  onRateRecipient,
   myPos,
 }) {
   if (!pkg) return null
@@ -135,6 +137,10 @@ export default function DetailSheet({
               ))}
             </select>
           </label>
+        ) : null}
+
+        {!active && recipient ? (
+          <RatingControl recipient={recipient} onRate={onRateRecipient} compact />
         ) : null}
 
         {!active ? (

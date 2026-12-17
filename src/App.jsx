@@ -598,6 +598,7 @@ export default function App() {
         onUpdate={updatePackage}
         onOpenRecipient={handleOpenRecipientFromPackage}
         onOpenRoute={handleOpenRoutePackage}
+        onRateRecipient={updateRecipient}
         myPos={myPos}
       />
 
@@ -613,6 +614,7 @@ export default function App() {
         onCancelDelivery={handleCancelDelivery}
         onShowOnMap={handleShowRecipientOnMap}
         onOpenOrder={handleOpenOrderFromRecipient}
+        onRate={updateRecipient}
         myPos={myPos}
       />
 
