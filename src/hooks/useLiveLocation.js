@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { distanceMeters } from '../lib/geo'
-import { gpsErrorMessage } from '../lib/uxRilis2'
 
 const UNSUPPORTED = 'Perangkat ini tidak mendukung GPS.'
 
@@ -64,7 +63,11 @@ export default function useLiveLocation(enabled = true, options = {}) {
           navigator.geolocation.clearWatch(watchRef.current)
           watchRef.current = null
         }
-setError(gpsErrorMessage(nextError))
+        setError(
+          nextError.code === 1
+            ? 'Izin lokasi ditolak. Aktifkan izin lokasi untuk navigasi.'
+            : nextError.message || 'Sinyal GPS tidak tersedia.',
+        )
       },
       relaxed
         ? {

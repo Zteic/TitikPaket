@@ -1,5 +1,5 @@
-import { STATUS } from './constants.js'
-import { normalizePhone } from './utils.js'
+import { STATUS } from './constants'
+import { normalizePhone } from './utils'
 
 function matches(entity, q, phoneQuery) {
   if (!q) return true
@@ -26,13 +26,7 @@ export function searchPackages(packages, query, status = 'all') {
   const phoneQuery = q.replace(/\D/g, '')
 
   return packages.filter((pkg) => {
-    // Filter gabungan dari Dashboard: aktif = belum/sedang diantar,
-    // problem = gagal antar atau retur.
-    if (status === 'active') {
-      if (pkg.status !== 'pending' && pkg.status !== 'delivering') return false
-    } else if (status === 'problem') {
-      if (pkg.status !== 'failed' && pkg.status !== 'returned') return false
-    } else if (status !== 'all' && pkg.status !== status) return false
+    if (status !== 'all' && pkg.status !== status) return false
     if (!q) return true
     const statusLabel = STATUS[pkg.status]?.label || ''
     return matches(

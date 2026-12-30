@@ -2,17 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import MapView from '../components/MapView'
 import ProofPhotoButton from '../components/ProofPhotoButton'
-import RecipientPhotoField from '../components/RecipientPhotoField'
 import Sheet from '../components/Sheet'
-import ConfirmDialog from '../components/ConfirmDialog'
-import { manualArrivalNeedsConfirm } from '../lib/uxSafety'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import useLiveLocation from '../hooks/useLiveLocation'
-import { FAILURE_REASONS, RECIPIENT_RATING_ORDER, RECIPIENT_RATINGS } from '../lib/constants'
-import { reschedulePatch, withAttempt } from '../lib/attempts'
-import { formatScheduleDate, tomorrowKey } from '../lib/schedule'
-import { phoneIssue } from '../lib/uxRilis2'
+import { FAILURE_REASONS } from '../lib/constants'
 import {
   distanceMeters,
   formatDistance,
@@ -21,7 +15,7 @@ import {
   orderDeliveries,
   routeProgress,
 } from '../lib/geo'
-import { formatRupiah, telLink, waLink } from '../lib/utils'
+import { formatRupiah } from '../lib/utils'
 import {
   buildOfflineRoute,
   fetchDrivingRoute,
@@ -36,14 +30,8 @@ const REROUTE_DELAY_MS = 6000
 const ARRIVAL_METERS = 35
 
 export default function NavigationPage({ pkg, destinationOnly = false, onClose, onNext }) {
-  const {
-    packages,
-    recipients,
-    settings,
-    updatePackage,
-    setBatterySaver,
-    restorePackageSnapshot,
-  } = usePackages()
+  const { packages, settings, setStatus, updatePackage, setBatterySaver } =
+    usePackages()
   const { notify } = useToast()
   const [preciseMode, setPreciseMode] = useState(true)
   const live = useLiveLocation(true, {
@@ -58,13 +46,6 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
   const [arrived, setArrived] = useState(false)
   const [failOpen, setFailOpen] = useState(false)
   const [failReason, setFailReason] = useState('')
-  const [manualArrived, setManualArrived] = useState(false)
-  const [completeOpen, setCompleteOpen] = useState(false)
-  const [codConfirmed, setCodConfirmed] = useState(false)
-  const [rating, setRating] = useState(null)
-  const [failReschedule, setFailReschedule] = useState('tomorrow')
-  const [failDate, setFailDate] = useState(tomorrowKey())
-  const [arriveConfirmOpen, setArriveConfirmOpen] = useState(false)
 
   const abortRef = useRef(null)
   const requestRef = useRef(0)
@@ -315,78 +296,25 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
     }
   }
 
-  const markArrivedManually = () => {
-    arrivedRef.current = true
-    setManualArrived(true)
-    setArrived(true)
-    speak('Anda telah tiba di tujuan.')
-  }
-
-  const handleManualArrive = () => {
-    if (manualArrivalNeedsConfirm(targetDistance)) {
-      setArriveConfirmOpen(true)
-      return
-    }
-    markArrivedManually()
-  }
-
-  const undoSnapshot = {
-    label: 'Urungkan',
-    onClick: () =>
-      restorePackageSnapshot(
-        pkg,
-        packages.findIndex((item) => item.id === pkg.id),
-      ),
-  }
-
-  const recipient =
-    recipients.find((item) => item.id === pkg.recipientId) || null
-  const contactPhone = pkg.phone || recipient?.phone || ''
-  const tel = telLink(contactPhone)
-  const wa = waLink(contactPhone)
-  const nextPackage = orderDeliveries(
-    packages.filter(
-      (item) => item.id !== pkg.id && item.deliveryDate === pkg.deliveryDate,
-    ),
-    live.position,
-  )[0]
-
   const handleComplete = () => {
-    setCodConfirmed(false)
-    setRating(pkg.courierRating || null)
-    setCompleteOpen(true)
-  }
-
-  const finishComplete = () => {
-    if (pkg.codAmount > 0 && !codConfirmed) {
-      notify(`Konfirmasi COD ${formatRupiah(pkg.codAmount)} sudah diterima dulu.`, 'error')
-      return
-    }
-    const next = nextPackage
-    updatePackage(pkg.id, {
-      status: 'delivered',
-      ...(rating
-        ? { courierRating: rating, courierRatedAt: Date.now() }
-        : {}),
-    })
-    setCompleteOpen(false)
+    const next = orderDeliveries(
+      packages.filter(
+        (item) => item.id !== pkg.id && item.deliveryDate === pkg.deliveryDate,
+      ),
+      live.position,
+    )[0]
+    setStatus(pkg.id, 'delivered')
     if (next && onNext) {
-      notify(
-        `${pkg.name} terkirim${pkg.codAmount > 0 ? `, COD ${formatRupiah(pkg.codAmount)} diterima` : ''}. Lanjut ke ${next.name}. Status ${next.name} menjadi Sedang diantar.`,
-        'default',
-        undoSnapshot,
-      )
+      notify(`${pkg.name} terkirim. Lanjut ke ${next.name}.`)
       onNext(next)
       return
     }
-    notify(`${pkg.name} ditandai terkirim.`, 'default', undoSnapshot)
+    notify(`${pkg.name} ditandai terkirim.`)
     onClose()
   }
 
   const handleOpenFail = () => {
     setFailReason(pkg.failureReason || '')
-    setFailReschedule('tomorrow')
-    setFailDate(tomorrowKey())
     setFailOpen(true)
   }
 
@@ -395,55 +323,9 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
       notify('Pilih alasan gagal antar.', 'error')
       return
     }
-    const rescheduleDate =
-      failReschedule === 'tomorrow'
-        ? tomorrowKey()
-        : failReschedule === 'date'
-          ? failDate
-          : null
-    if (rescheduleDate && rescheduleDate < tomorrowKey()) {
-      notify('Tanggal jadwal ulang harus besok atau setelahnya.', 'error')
-      return
-    }
-    if (rescheduleDate) {
-      const failedPatch = withAttempt(pkg, {
-        status: 'failed',
-        failureReason: failReason,
-      })
-      updatePackage(
-        pkg.id,
-        reschedulePatch(
-          {
-            ...pkg,
-            status: 'failed',
-            failureReason: failReason,
-            attempts: failedPatch.attempts,
-          },
-          rescheduleDate,
-        ),
-      )
-    } else {
-      updatePackage(pkg.id, { status: 'failed', failureReason: failReason })
-    }
+    updatePackage(pkg.id, { status: 'failed', failureReason: failReason })
+    notify(`${pkg.name} ditandai gagal antar.`)
     setFailOpen(false)
-    const next = nextPackage
-    const rescheduleNote = rescheduleDate
-      ? ` Dijadwalkan ulang ${formatScheduleDate(rescheduleDate)}.`
-      : ''
-    if (next && onNext) {
-      notify(
-        `${pkg.name} ditandai gagal antar.${rescheduleNote} Lanjut ke ${next.name}. Status ${next.name} menjadi Sedang diantar.`,
-        'default',
-        undoSnapshot,
-      )
-      onNext(next)
-      return
-    }
-    notify(
-      `${pkg.name} ditandai gagal antar.${rescheduleNote}`,
-      'default',
-      undoSnapshot,
-    )
     onClose()
   }
 
@@ -459,7 +341,7 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
   let icon = 'locate'
 
   if (arrived) {
-    headline = manualArrived ? 'Tiba di tujuan (ditandai manual)' : 'Tiba di tujuan'
+    headline = 'Tiba di tujuan'
     detail = pkg.address || pkg.name
     icon = 'flag'
   } else if (route && nextInfo?.step) {
@@ -529,59 +411,13 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
           <span className="nav-destination-label">Menuju</span>
           <strong>{pkg.name}</strong>
           {pkg.address ? <p>{pkg.address}</p> : null}
-{pkg.codAmount > 0 ? (
+          {pkg.codAmount > 0 ? (
             <p className="nav-cod">
               <Icon name="wallet" size={15} />
               Tagih COD {formatRupiah(pkg.codAmount)}
             </p>
           ) : null}
-          {!destinationOnly ? (
-            <p className="nav-meta">
-              {pkg.quantity} paket
-              {pkg.trackingNumber ? ` • Resi ${pkg.trackingNumber}` : ''}
-            </p>
-          ) : null}
-          {pkg.note ? <p className="nav-meta">Catatan paket: {pkg.note}</p> : null}
-          {recipient?.note ? (
-            <p className="nav-meta">Catatan penerima: {recipient.note}</p>
-          ) : null}
-          {recipient?.privateNote ? (
-            <p className="nav-meta">
-              Catatan pribadi kurir: {recipient.privateNote}
-            </p>
-          ) : null}
-          <div className="btn-row nav-contact">
-            {tel ? (
-              <a className="btn btn--ghost btn--sm" href={tel}>
-                <Icon name="phone" size={15} />
-                Telepon
-              </a>
-            ) : null}
-            {wa ? (
-              <a className="btn btn--ghost btn--sm" href={wa} target="_blank" rel="noreferrer">
-                <Icon name="message" size={15} />
-                WhatsApp
-              </a>
-            ) : null}
-          </div>
-          {phoneIssue(contactPhone, tel, wa) ? (
-            <p className="field-hint phone-issue" role="status">
-              {phoneIssue(contactPhone, tel, wa)}
-            </p>
-          ) : null}
         </div>
-
-        {recipient ? (
-          <div className="nav-landmark">
-            <RecipientPhotoField
-              key={recipient.id}
-              recipientId={recipient.id}
-              immediate
-              editable
-              hideWhenEmpty={false}
-            />
-          </div>
-        ) : null}
 
         <div className="nav-stats">
           <div>
@@ -605,22 +441,6 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
           </div>
         ) : null}
 
-{live.error ? (
-          <div className="save-warning nav-gps-error" role="alert">
-            <span>{live.error}</span>
-            <button type="button" className="link-btn" onClick={handleRetry}>
-              Coba lagi
-            </button>
-            <a
-              className="link-btn"
-              href={googleMapsNavigateUrl(pkg)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Google Maps (cadangan)
-            </a>
-          </div>
-        ) : null}
         {settings.batterySaver ? (
           <p className="nav-warning">
             {preciseMode
@@ -635,7 +455,7 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
               : 'Mode offline: arah garis lurus ke tujuan. Sambungkan internet untuk rute jalan.'}
           </p>
         ) : null}
-        {routeError || offlineMode || live.error ? (
+        {routeError || offlineMode ? (
           <a
             className="btn btn--ghost btn--sm nav-backup-link"
             href={googleMapsNavigateUrl(pkg)}
@@ -672,16 +492,6 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
             >
               <Icon name="check" size={16} strokeWidth={2.4} />
               {destinationOnly ? 'Selesai' : 'Tandai terkirim'}
-            </button>
-          ) : null}
-          {!arrived ? (
-            <button
-              type="button"
-              className="btn btn--accent btn--sm"
-              onClick={handleManualArrive}
-            >
-              <Icon name="flag" size={16} />
-              Sudah tiba
             </button>
           ) : null}
           {!destinationOnly ? (
@@ -722,96 +532,6 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
         </div>
       </div>
 
-      <ConfirmDialog
-        open={arriveConfirmOpen}
-        title="Tandai sudah tiba?"
-        message={
-          targetDistance !== null
-            ? `GPS masih sekitar ${formatDistance(targetDistance)} dari pin tujuan. Bila paket sudah diserahkan atau penerima sudah ditemui, tandai tiba untuk menyelesaikan antar.`
-            : 'Posisi GPS belum diketahui. Bila sudah sampai di tujuan, tandai tiba untuk menyelesaikan antar.'
-        }
-        primaryLabel="Belum, lanjut navigasi"
-        onPrimary={() => setArriveConfirmOpen(false)}
-        secondaryLabel="Sudah tiba"
-        onSecondary={() => {
-          setArriveConfirmOpen(false)
-          markArrivedManually()
-        }}
-      />
-<Sheet
-        open={completeOpen}
-        title="Selesaikan pengantaran"
-        onClose={() => setCompleteOpen(false)}
-        footer={
-          <div className="sheet-actions">
-            <button
-              type="button"
-              className="btn btn--ghost"
-              onClick={() => setCompleteOpen(false)}
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              className="btn btn--accent"
-              disabled={pkg.codAmount > 0 && !codConfirmed}
-              onClick={finishComplete}
-            >
-              <Icon name="check" size={16} strokeWidth={2.4} />
-              {nextPackage ? 'Terkirim, lanjut berikutnya' : 'Tandai terkirim'}
-            </button>
-          </div>
-        }
-      >
-        <div className="fail-panel">
-          <p className="field-hint">
-            {pkg.name}, {pkg.quantity} paket
-            {pkg.trackingNumber ? `, resi ${pkg.trackingNumber}` : ''}.
-            {nextPackage
-              ? ` Berikutnya: ${nextPackage.name}.`
-              : ' Ini titik antar aktif terakhir pada tanggal ini.'}
-          </p>
-          {pkg.codAmount > 0 ? (
-            <label className="label-confirm">
-              <input
-                type="checkbox"
-                checked={codConfirmed}
-                onChange={(event) => setCodConfirmed(event.target.checked)}
-              />
-              <span>
-                COD {formatRupiah(pkg.codAmount)} sudah saya terima
-              </span>
-            </label>
-          ) : null}
-          <span className="field-label">Nilai pengiriman ini, satu ketuk</span>
-          <div className="reason-grid">
-            {RECIPIENT_RATING_ORDER.map((key) => (
-              <button
-                key={key}
-                type="button"
-                className={`btn btn--sm ${rating === key ? 'btn--accent' : 'btn--ghost'}`}
-                aria-pressed={rating === key}
-                onClick={() => setRating(rating === key ? null : key)}
-              >
-                {RECIPIENT_RATINGS[key].label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={`btn btn--sm ${rating === null ? 'btn--accent' : 'btn--ghost'}`}
-              aria-pressed={rating === null}
-              onClick={() => setRating(null)}
-            >
-              Lewati penilaian
-            </button>
-          </div>
-          <p className="field-hint">
-            Penilaian tersimpan untuk pesanan ini dan dihitung ke agregat 5
-            pesanan terakhir penerima. Setelah selesai masih ada tombol
-            Urungkan.
-          </p>
-        </div>
-      </Sheet>
       <Sheet
         open={failOpen}
         title="Gagal antar"
@@ -832,69 +552,26 @@ export default function NavigationPage({ pkg, destinationOnly = false, onClose, 
               onClick={handleFail}
             >
               <Icon name="alert" size={16} />
-              {nextPackage ? 'Tandai gagal dan lanjut berikutnya' : 'Tandai gagal'}
+              Tandai gagal
             </button>
           </div>
         }
       >
         <div className="fail-panel">
-          <span className="field-label">Alasan gagal, ketuk satu</span>
-          <div className="reason-grid reason-grid--large">
-            {FAILURE_REASONS.map((reason) => (
-              <button
-                key={reason}
-                type="button"
-                className={`btn ${failReason === reason ? 'btn--accent' : 'btn--ghost'}`}
-                aria-pressed={failReason === reason}
-                onClick={() => setFailReason(reason)}
-              >
-                {reason}
-              </button>
-            ))}
-          </div>
-          <span className="field-label">Setelah gagal antar</span>
-          <div className="reason-grid">
-            <button
-              type="button"
-              className={`btn btn--sm ${failReschedule === 'tomorrow' ? 'btn--accent' : 'btn--ghost'}`}
-              aria-pressed={failReschedule === 'tomorrow'}
-              onClick={() => setFailReschedule('tomorrow')}
+          <label className="field">
+            <span className="field-label">Alasan gagal</span>
+            <select
+              value={failReason}
+              onChange={(event) => setFailReason(event.target.value)}
             >
-              Jadwal ulang besok
-            </button>
-            <button
-              type="button"
-              className={`btn btn--sm ${failReschedule === 'date' ? 'btn--accent' : 'btn--ghost'}`}
-              aria-pressed={failReschedule === 'date'}
-              onClick={() => setFailReschedule('date')}
-            >
-              Pilih tanggal
-            </button>
-            <button
-              type="button"
-              className={`btn btn--sm ${failReschedule === 'none' ? 'btn--accent' : 'btn--ghost'}`}
-              aria-pressed={failReschedule === 'none'}
-              onClick={() => setFailReschedule('none')}
-            >
-              Belum dijadwalkan ulang
-            </button>
-          </div>
-          {failReschedule === 'date' ? (
-            <label className="field">
-              <span>Tanggal jadwal ulang</span>
-              <input
-                type="date"
-                value={failDate}
-                min={tomorrowKey()}
-                onChange={(event) => setFailDate(event.target.value)}
-              />
-            </label>
-          ) : null}
-          <p className="field-hint">
-            {nextPackage
-              ? `Setelah ditandai gagal, navigasi lanjut ke titik antar berikutnya: ${nextPackage.name}.`
-              : 'Tidak ada titik antar aktif berikutnya pada tanggal ini.'}
-          </p>
+              <option value="">Pilih alasan...</option>
+              {FAILURE_REASONS.map((reason) => (
+                <option key={reason} value={reason}>
+                  {reason}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </Sheet>
     </div>

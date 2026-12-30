@@ -9,6 +9,7 @@ import {
   googleMapsRouteUrl,
 } from '../lib/geo'
 import { formatScheduleDate, todayKey } from '../lib/schedule'
+import { formatCoordinate } from '../lib/utils'
 
 export default function RoutePage({
   onOpenDetail,
@@ -26,11 +27,10 @@ export default function RoutePage({
     return target && target.deliveryDate !== todayKey() ? 'all' : 'today'
   })
   const [highlightId, setHighlightId] = useState(focus?.id || null)
-  const [useCurrentLocation, setUseCurrentLocation] = useState(false)
   const stopRefs = useRef(new Map())
 
   const today = todayKey()
-  const origin = useCurrentLocation ? myPos : settings.startPoint || myPos || null
+  const origin = settings.startPoint || myPos || null
 
   const scopedPackages = useMemo(
     () =>
@@ -65,8 +65,7 @@ export default function RoutePage({
   const handleLocate = async () => {
     try {
       await locate()
-      setUseCurrentLocation(true)
-      notify('Rute disusun dari lokasi Anda sekarang. Titik awal tersimpan tidak diubah.')
+      notify('Rute disusun dari lokasi Anda.')
     } catch (error) {
       notify(error.message || 'Gagal mengambil lokasi.', 'error')
     }
@@ -104,7 +103,7 @@ export default function RoutePage({
           </button>
         ) : null}
         <div>
-          <h1>Rute hari ini</h1>
+          <h1>Rute antar</h1>
           <p className="page-sub">
             {scope === 'today'
               ? 'Urutan prioritas kurir, lalu jarak terdekat untuk hari ini.'
@@ -130,48 +129,16 @@ export default function RoutePage({
           {origin ? (
             <>
               <strong>
-                {useCurrentLocation ? 'Lokasi saya sekarang' : settings.startPoint ? settings.startPoint.label : 'Lokasi saya saat ini'}
+                {settings.startPoint ? settings.startPoint.label : 'Lokasi saya saat ini'}
               </strong>
-              <span>Titik tersimpan di peta</span>
+              <span className="mono">
+                {formatCoordinate(origin.lat)}, {formatCoordinate(origin.lng)}
+              </span>
             </>
           ) : (
             <strong>Belum ditentukan</strong>
           )}
         </div>
-      </div>
-
-{settings.startPoint && !useCurrentLocation ? (
-        <p className="scope-note start-point-note" role="status">
-          Titik awal tersimpan mengalahkan lokasi sekarang, jadi urutan rute
-          dihitung dari {settings.startPoint.label}, bukan dari GPS Anda saat
-          ini.
-        </p>
-      ) : null}
-      {useCurrentLocation ? (
-        <p className="scope-note start-point-note" role="status">
-          Rute sedang dihitung dari lokasi Anda sekarang. Titik awal
-          tersimpan tidak diubah.
-        </p>
-      ) : null}
-      <div className="btn-row">
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm"
-          onClick={handleLocate}
-          disabled={locating}
-        >
-          <Icon name="locate" size={16} />
-          {locating ? 'Mengambil lokasi...' : 'Pakai lokasi sekarang'}
-        </button>
-        {settings.startPoint && useCurrentLocation ? (
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => setUseCurrentLocation(false)}
-          >
-            Kembali ke titik awal tersimpan
-          </button>
-        ) : null}
       </div>
 
       <div className="chips scope-chips" role="tablist" aria-label="Cakupan rute">
@@ -196,7 +163,7 @@ export default function RoutePage({
           <div className="route-stats route-stats--four">
             <div className="stat">
               <span className="stat-value">{route.stops.length}</span>
-              <span className="stat-label">titik antar</span>
+              <span className="stat-label">stop</span>
             </div>
             <div className="stat">
               <span className="stat-value">{totalQuantity}</span>
@@ -204,11 +171,11 @@ export default function RoutePage({
             </div>
             <div className="stat">
               <span className="stat-value">{formatDistance(route.totalMeters)}</span>
-              <span className="stat-label">total jarak garis lurus</span>
+              <span className="stat-label">total jarak</span>
             </div>
             <div className="stat">
               <span className="stat-value">{formatDistance(averageDistance)}</span>
-              <span className="stat-label">rata-rata per titik antar</span>
+              <span className="stat-label">rata-rata/stop</span>
             </div>
           </div>
 
@@ -223,10 +190,8 @@ export default function RoutePage({
                 Mulai navigasi: {route.stops[0].pkg.name}
               </button>
               <p className="note">
-                Navigasi utama berjalan di dalam aplikasi, berurutan per titik
-                antar. Setelah satu paket selesai, aplikasi lanjut ke titik
-                antar berikutnya. Jarak di halaman ini garis lurus untuk
-                menyusun urutan, bukan jarak jalan.
+                Navigasi utama berjalan di dalam aplikasi, berurutan per stop.
+                Setelah satu paket selesai, aplikasi lanjut ke stop berikutnya.
               </p>
               <a
                 className="btn btn--ghost btn--sm"
@@ -240,7 +205,7 @@ export default function RoutePage({
               {route.stops.length > 10 ? (
                 <p className="note">
                   Cadangan Google Maps hanya memuat 10 titik pertama. Navigasi
-                  internal tidak dibatasi jumlah titik antar.
+                  internal tidak dibatasi jumlah stop.
                 </p>
               ) : null}
 
@@ -271,11 +236,11 @@ export default function RoutePage({
                       <div className="route-meta">
                         <span>
                           <Icon name="route" size={13} />
-                          {formatDistance(stop.distanceFromPrev)} garis lurus dari titik sebelumnya
+                          {formatDistance(stop.distanceFromPrev)} dari titik sebelumnya
                         </span>
                         <span>
                           <Icon name="target" size={13} />
-                          total garis lurus {formatDistance(stop.cumulativeMeters)}
+                          total {formatDistance(stop.cumulativeMeters)}
                         </span>
                         {scope === 'all' ? (
                           <span>
@@ -350,7 +315,7 @@ export default function RoutePage({
         </div>
       )}
 
-{origin && !settings.startPoint && !useCurrentLocation ? (
+      {origin && !settings.startPoint ? (
         <p className="note">
           Titik awal dari lokasi saat ini. Simpan lokasi gudang di Pengaturan agar
           rute selalu konsisten.

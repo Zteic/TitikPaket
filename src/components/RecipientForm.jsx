@@ -5,15 +5,11 @@ import RecipientPhotoField from './RecipientPhotoField'
 import FormWarnings from './FormWarnings'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
-import { DiscardConfirm, ConfirmDialog } from './ConfirmDialog'
-import { recipientKey } from '../lib/recipient'
-import { isDirty, recipientChanges } from '../lib/uxSafety'
-import { gpsErrorMessage } from '../lib/uxRilis2'
+import { formatCoordinate } from '../lib/utils'
 
 export default function RecipientForm({
   open,
   initial,
-  baseline,
   recipientId,
   recipients = [],
   onClose,
@@ -28,51 +24,28 @@ export default function RecipientForm({
   const [note, setNote] = useState(initial?.note || '')
   const [lat, setLat] = useState(Number.isFinite(Number(initial?.lat)) ? Number(initial.lat) : null)
   const [lng, setLng] = useState(Number.isFinite(Number(initial?.lng)) ? Number(initial.lng) : null)
-  const [photoChange, setPhotoChange] = useState(initial?.photoChange || null)
+  const [photoChange, setPhotoChange] = useState(null)
   const [error, setError] = useState('')
-  const [discardOpen, setDiscardOpen] = useState(false)
-  const [overwritePreview, setOverwritePreview] = useState(null)
-  const isNew = !recipientId
 
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lng)
 
   const draft = () => ({
-    name,
-    phone,
-    address,
-    note,
+    name: name.trim(),
+    phone: phone.trim(),
+    address: address.trim(),
+    note: note.trim(),
     lat: hasLocation ? lat : null,
     lng: hasLocation ? lng : null,
-    photoChange,
   })
-
-  const baseSource = baseline || initial || {}
-  const dirty =
-    isDirty(
-      {
-        name: baseSource.name || '',
-        phone: baseSource.phone || '',
-        address: baseSource.address || '',
-        note: baseSource.note || '',
-        lat: baseSource.lat ?? null,
-        lng: baseSource.lng ?? null,
-      },
-      { name, phone, address, note, lat, lng },
-    ) || Boolean(photoChange?.dirty)
-
-  const requestClose = () => {
-    if (dirty) setDiscardOpen(true)
-    else onClose()
-  }
 
   const handleUseMyLocation = async () => {
     try {
       const point = await locate()
       setLat(point.lat)
       setLng(point.lng)
-      notify('Titik GPS dipilih, tersimpan setelah menekan Simpan.')
+      notify('Lokasi penerima diambil dari GPS.')
     } catch (err) {
-      notify(gpsErrorMessage(err), 'error')
+      notify(err.message || 'Gagal mengambil lokasi.', 'error')
     }
   }
 
@@ -86,46 +59,12 @@ export default function RecipientForm({
       setError('Lokasi pin wajib diatur lewat GPS atau tap peta.')
       return
     }
-    const data = {
-      name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-      note: note.trim(),
-      lat,
-      lng,
-    }
-    if (isNew) {
-      const existing = recipients.find(
-        (item) => recipientKey(item) === recipientKey(data),
-      )
-      const changes = existing
-        ? recipientChanges(existing, data, {
-            photoAdditions: photoChange?.blobs?.length || 0,
-          })
-        : []
-      if (existing && changes.length) {
-        setOverwritePreview({ existing, changes, data })
-        return
-      }
-      onSubmit(data, photoChange, {
-        updateRecipient: true,
-        existingId: existing?.id || null,
-      })
-      return
-    }
-    onSubmit(data, photoChange)
+    onSubmit({ ...draft(), lat, lng }, photoChange)
   }
 
   return (
-    <Sheet open={open} title={isNew ? 'Penerima baru' : 'Ubah data penerima'} onClose={requestClose}>
+    <Sheet open={open} title="Ubah data penerima" onClose={onClose}>
       <form className="form" onSubmit={handleSubmit}>
-        {isNew ? (
-          <p className="field-hint">
-            Simpan data dan pin penerima tanpa membuat paket. Paket bisa
-            ditambah nanti lewat Tambah paket manual, Foto resi, atau
-            Masukkan ke daftar antar hari ini.
-          </p>
-        ) : null}
         <label className="field">
           <span>Nama penerima *</span>
           <input
@@ -175,16 +114,7 @@ export default function RecipientForm({
           />
         </label>
 
-        <RecipientPhotoField
-          recipientId={recipientId}
-          initialBlobs={initial?.photoChange?.blobs || null}
-          onChange={(change) =>
-            setPhotoChange((prev) => ({
-              ...change,
-              dirty: change.dirty || Boolean(prev?.dirty),
-            }))
-          }
-        />
+        <RecipientPhotoField recipientId={recipientId} onChange={setPhotoChange} />
 
         <div className="field">
           <span>Lokasi pin *</span>
@@ -192,7 +122,7 @@ export default function RecipientForm({
             <Icon name="pin" size={16} />
             <span>
               {hasLocation
-                ? 'Pin sudah ditentukan di peta'
+                ? `${formatCoordinate(lat)}, ${formatCoordinate(lng)}`
                 : 'Belum diatur'}
             </span>
           </div>
@@ -216,80 +146,27 @@ export default function RecipientForm({
             </button>
           </div>
           <small className="field-hint">
-            Titik baru tersimpan setelah menekan Simpan. Pin wajib diatur. Lokasi
-            ini otomatis dipakai saat penerima dipilih untuk antar.
+            Lokasi ini otomatis dipakai saat penerima dipilih untuk antar.
           </small>
         </div>
 
-{!isNew ? (
-          <p className="field-hint">
-            Perubahan berlaku untuk pesanan baru. Paket lama tetap menyimpan
-            data saat pesanan dibuat.
-          </p>
-        ) : null}
+        <p className="field-hint">
+          Perubahan berlaku untuk pesanan baru. Paket lama tetap menyimpan data
+          saat pesanan dibuat.
+        </p>
 
         {error ? <p className="form-error">{error}</p> : null}
 
-        <div className="form-actions sticky-actions">
-          <button type="button" className="btn btn--ghost" onClick={requestClose}>
+        <div className="form-actions">
+          <button type="button" className="btn btn--ghost" onClick={onClose}>
             Batal
           </button>
           <button type="submit" className="btn btn--accent">
             <Icon name="check" size={17} strokeWidth={2.4} />
-            {isNew ? 'Simpan penerima' : 'Simpan perubahan'}
+            Simpan perubahan
           </button>
         </div>
       </form>
-      <DiscardConfirm
-        open={discardOpen}
-        onStay={() => setDiscardOpen(false)}
-        onDiscard={() => {
-          setDiscardOpen(false)
-          onClose()
-        }}
-      />
-      <ConfirmDialog
-        open={Boolean(overwritePreview)}
-        title="Penerima ini sudah tersimpan"
-        message={
-          overwritePreview
-            ? `Data ini cocok dengan penerima "${overwritePreview.existing.name}". Buka data lama saja tidak mengubah apa pun. Field kosong tidak menimpa data lama dan foto ditambahkan, bukan mengganti galeri.`
-            : ''
-        }
-        primaryLabel="Buka penerima lama saja"
-        onPrimary={() => {
-          const preview = overwritePreview
-          setOverwritePreview(null)
-          if (preview) {
-            onSubmit(preview.data, photoChange, {
-              updateRecipient: false,
-              existingId: preview.existing.id,
-            })
-          }
-        }}
-        secondaryLabel="Perbarui penerima lama"
-        onSecondary={() => {
-          const preview = overwritePreview
-          setOverwritePreview(null)
-          if (preview) {
-            onSubmit(preview.data, photoChange, {
-              updateRecipient: true,
-              existingId: preview.existing.id,
-            })
-          }
-        }}
-      >
-        {overwritePreview ? (
-          <ul className="change-list">
-            {overwritePreview.changes.map((change) => (
-              <li key={change.key}>
-                <strong>{change.label}:</strong> {change.from} menjadi{' '}
-                {change.to}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </ConfirmDialog>
     </Sheet>
   )
 }
