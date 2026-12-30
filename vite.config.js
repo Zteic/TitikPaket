@@ -23,12 +23,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'TitikPaket: Pin Penerima dan Rute Antar Kurir',
-        short_name: 'TitikPaket',
+        name: 'KurirPin: Pin Point Kurir',
+        short_name: 'KurirPin',
         description:
-          'Tandai pin penerima di peta, atur status pengantaran, dan susun rute hari ini untuk kurir paket.',
+          'Tandai lokasi paket di peta, atur status pengantaran, dan susun rute antar terdekat untuk kurir paket online shop.',
         lang: 'id',
         start_url: '.',
         scope: '.',
@@ -39,10 +39,22 @@ export default defineConfig({
         categories: ['productivity', 'navigation'],
         icons: [
           {
-            src: 'favicon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: 'pwa-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
             purpose: 'any',
+          },
+          {
+            src: 'pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
           },
         ],
       },

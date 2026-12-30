@@ -8,14 +8,11 @@ import { aggregateRatingsByRecipient } from '../lib/rating'
 import { distanceMeters } from '../lib/geo'
 import { searchRecipients } from '../lib/search'
 import { todayKey } from '../lib/schedule'
-import { hiddenSelectedRecipients } from '../lib/uxRilis2'
-import { positionAgeLabel } from '../lib/uxRilis3'
 
 export default function RecipientsPage({
   onOpenDetail,
   onEnsureDeliveries,
   onOpenLabelScan,
-  onAddRecipient,
 }) {
   const { recipients, packages, myPos, locate, locating } = usePackages()
   const { notify } = useToast()
@@ -24,7 +21,6 @@ export default function RecipientsPage({
   const [selectionMode, setSelectionMode] = useState(false)
   const [sortMode, setSortMode] = useState('name')
   const [ratingFilter, setRatingFilter] = useState('all')
-  const [searchAll, setSearchAll] = useState(false)
 
   const statsMap = useMemo(() => {
     const map = new Map()
@@ -83,9 +79,8 @@ export default function RecipientsPage({
 
   const visible = useMemo(() => {
     const searched = searchRecipients(recipients, query)
-    const list = searchAll
-      ? searched
-      : ratingFilter === 'arsip'
+    const list =
+      ratingFilter === 'arsip'
         ? searched.filter((recipient) => recipient.archivedAt)
         : searched.filter(
             (recipient) =>
@@ -103,7 +98,7 @@ export default function RecipientsPage({
       )
     }
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'id'))
-  }, [recipients, query, ratingFilter, searchAll, sortMode, myPos, aggregates])
+  }, [recipients, query, ratingFilter, sortMode, myPos, aggregates])
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
   const selectedRecipients = useMemo(
@@ -131,21 +126,11 @@ export default function RecipientsPage({
     ])
   }
 
-  const hiddenSelected = hiddenSelectedRecipients(
-    recipients,
-    selectedIds,
-    visible.map((recipient) => recipient.id),
-  )
-
   const handleEnsureSelected = () => {
     if (!selectedRecipients.length) return
-    onEnsureDeliveries(selectedRecipients, {
-      hiddenNames: hiddenSelected.map((recipient) => recipient.name),
-      onDone: () => {
-        setSelectedIds([])
-        setSelectionMode(false)
-      },
-    })
+    onEnsureDeliveries(selectedRecipients)
+    setSelectedIds([])
+    setSelectionMode(false)
   }
 
   const cancelSelection = () => {
@@ -183,14 +168,6 @@ export default function RecipientsPage({
           </p>
         </div>
         <div className="page-actions">
-          <button
-            type="button"
-            className="btn btn--dark btn--sm"
-            onClick={onAddRecipient}
-          >
-            <Icon name="plus" size={16} strokeWidth={2.4} />
-            Penerima baru
-          </button>
           <button
             type="button"
             className="btn btn--accent btn--sm"
@@ -235,15 +212,6 @@ export default function RecipientsPage({
         </div>
       </div>
 
-      {sortMode === 'distance' && myPos ? (
-        <p className="scope-note" role="status">
-          Urutan terdekat memakai {positionAgeLabel(myPos)}
-          <button type="button" className="link-btn" onClick={handleToggleSort}>
-            Kembali ke urutan A sampai Z
-          </button>
-        </p>
-      ) : null}
-
       <div className="search-box">
         <Icon name="search" size={19} />
         <input
@@ -257,7 +225,7 @@ export default function RecipientsPage({
           <button
             type="button"
             className="icon-btn"
-            onClick={() => { setQuery(''); setSearchAll(false) }}
+            onClick={() => setQuery('')}
             aria-label="Hapus kata kunci"
           >
             <Icon name="close" size={17} />
@@ -265,41 +233,14 @@ export default function RecipientsPage({
         ) : null}
       </div>
 
-      <p className="scope-note" role="status">
-        {searchAll
-          ? 'Pencarian mencakup semua penerima, termasuk yang diarsipkan.'
-          : ratingFilter === 'arsip'
-            ? 'Pencarian hanya di penerima yang diarsipkan.'
-            : ratingFilter === 'all'
-              ? 'Pencarian hanya di penerima aktif (chip Semua aktif), arsip tidak ikut.'
-              : 'Pencarian hanya di filter penilaian yang aktif, arsip tidak ikut.'}
-        {!searchAll ? (
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => setSearchAll(true)}
-          >
-            Cari semua termasuk arsip
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => setSearchAll(false)}
-          >
-            Kembali ke filter aktif
-          </button>
-        )}
-      </p>
-
       <div className="chips" role="group" aria-label="Filter penilaian penerima">
         <button
           type="button"
           className={`chip ${ratingFilter === 'all' ? 'is-active' : ''}`}
           aria-pressed={ratingFilter === 'all'}
-          onClick={() => { setSearchAll(false); setRatingFilter('all') }}
+          onClick={() => setRatingFilter('all')}
         >
-          Semua aktif
+          Semua
           <span className="chip-count">{ratingCounts.all}</span>
         </button>
         {RECIPIENT_RATING_ORDER.map((key) => (
@@ -308,7 +249,7 @@ export default function RecipientsPage({
             type="button"
             className={`chip ${ratingFilter === key ? 'is-active' : ''}`}
             aria-pressed={ratingFilter === key}
-            onClick={() => { setSearchAll(false); setRatingFilter(key) }}
+            onClick={() => setRatingFilter(key)}
           >
             <span
               className="chip-dot"
@@ -323,7 +264,7 @@ export default function RecipientsPage({
           type="button"
           className={`chip ${ratingFilter === 'belum' ? 'is-active' : ''}`}
           aria-pressed={ratingFilter === 'belum'}
-          onClick={() => { setSearchAll(false); setRatingFilter('belum') }}
+          onClick={() => setRatingFilter('belum')}
         >
           <span
             className="chip-dot"
@@ -337,7 +278,7 @@ export default function RecipientsPage({
           type="button"
           className={`chip ${ratingFilter === 'arsip' ? 'is-active' : ''}`}
           aria-pressed={ratingFilter === 'arsip'}
-          onClick={() => { setSearchAll(false); setRatingFilter('arsip') }}
+          onClick={() => setRatingFilter('arsip')}
         >
           <Icon name="archive" size={14} />
           Arsip
@@ -361,35 +302,6 @@ export default function RecipientsPage({
         </div>
       ) : null}
 
-{selectionMode ? (
-        <p className="scope-note" role="status">
-          Mode Pilih aktif: ketuk card penerima untuk memilih atau
-          membatalkan pilihan.
-        </p>
-      ) : null}
-      {selectionMode && hiddenSelected.length ? (
-        <div className="save-warning" role="alert">
-          <span>
-            {hiddenSelected.length} penerima terpilih sedang tersembunyi oleh
-            pencarian atau filter ({hiddenSelected.map((item) => item.name).join(', ')}).
-            Mereka tetap ikut bila dilanjutkan.
-          </span>
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() =>
-              setSelectedIds((prev) =>
-                prev.filter(
-                  (id) => !hiddenSelected.some((item) => item.id === id),
-                ),
-              )
-            }
-          >
-            Bersihkan pilihan tersembunyi
-          </button>
-        </div>
-      ) : null}
-
       {visible.length === 0 ? (
         <div className="empty-state">
           <span className="empty-icon">
@@ -400,33 +312,13 @@ export default function RecipientsPage({
           </h2>
           <p>
             {recipients.length === 0
-              ? 'Tekan Penerima baru untuk menyimpan data dan pin pertama, atau Foto resi untuk membuat paket sekaligus.'
+              ? 'Tap peta untuk menyimpan pin penerima pertama, lalu data akan muncul di sini.'
               : ratingFilter === 'arsip'
                 ? 'Belum ada penerima yang diarsipkan.'
                 : ratingFilter !== 'all'
                   ? 'Tidak ada penerima dengan penilaian ini. Coba filter lain.'
                 : 'Coba kata kunci lain atau potongan nomor telepon.'}
           </p>
-          {recipients.length === 0 ? (
-            <div className="btn-row empty-actions">
-              <button type="button" className="btn btn--dark" onClick={onAddRecipient}>
-                <Icon name="plus" size={16} strokeWidth={2.4} />
-                Penerima baru
-              </button>
-              <button type="button" className="btn btn--accent" onClick={onOpenLabelScan}>
-                <Icon name="camera" size={16} />
-                Foto resi
-              </button>
-            </div>
-          ) : !searchAll ? (
-            <button
-              type="button"
-              className="btn btn--ghost"
-              onClick={() => setSearchAll(true)}
-            >
-              Cari semua termasuk arsip
-            </button>
-          ) : null}
         </div>
       ) : (
         <div className="pkg-list">
@@ -460,7 +352,7 @@ export default function RecipientsPage({
             onClick={handleEnsureSelected}
           >
             <Icon name="package" size={15} />
-            Masukkan ke daftar antar hari ini
+            Antar paket
           </button>
         </div>
       ) : null}

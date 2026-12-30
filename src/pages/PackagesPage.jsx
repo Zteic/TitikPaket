@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import PackageCard from '../components/PackageCard'
 import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
-import { useToast } from '../context/toastContext'
 import { STATUS, STATUS_ORDER } from '../lib/constants'
 import { isActiveDelivery, orderDeliveries } from '../lib/geo'
 import { searchPackages } from '../lib/search'
@@ -11,7 +10,7 @@ import { summarizeCod } from '../lib/reporting'
 import { aggregateRatingsByRecipient } from '../lib/rating'
 import { formatRupiah } from '../lib/utils'
 
-export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan, onAddManual }) {
+export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan }) {
   const {
     packages,
     recipients,
@@ -19,25 +18,12 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
     settings,
     setDeliverySequence,
     resetDeliverySequence,
-    setDeliveryOrders,
   } = usePackages()
-  const { notify } = useToast()
   const presetDate = datePreset?.date || null
   const [statusFilter, setStatusFilter] = useState('all')
   const [dateFilter, setDateFilter] = useState(presetDate ? 'custom' : 'today')
   const [customDate, setCustomDate] = useState(presetDate || todayKey())
   const [query, setQuery] = useState('')
-  const [appliedPresetTs, setAppliedPresetTs] = useState(datePreset?.ts || null)
-  // Preset dari Dashboard: tanggal dan, bila ada, filter status yang
-  // sesuai dengan statistik atau COD yang diketuk. Pencarian yang
-  // sedang dipakai tidak direset. Penyesuaian state saat render pola
-  // resmi React untuk prop yang berubah.
-  if (datePreset?.date && appliedPresetTs !== datePreset.ts) {
-    setAppliedPresetTs(datePreset.ts)
-    setCustomDate(datePreset.date)
-    setDateFilter(datePreset.date === todayKey() ? 'today' : 'custom')
-    if (datePreset.status) setStatusFilter(datePreset.status)
-  }
 
   const aggregates = useMemo(
     () => aggregateRatingsByRecipient(recipients, packages),
@@ -91,14 +77,7 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
   }
 
   const resetOrder = () => {
-    const previousOrders = Object.fromEntries(
-      activeForDate.map((pkg) => [pkg.id, pkg.deliveryOrder]),
-    )
     resetDeliverySequence(activeForDate.map((pkg) => pkg.id))
-    notify('Urutan antar direset ke urutan otomatis.', 'default', {
-      label: 'Urungkan',
-      onClick: () => setDeliveryOrders(previousOrders),
-    })
   }
 
   const dateFiltered = useMemo(() => {
@@ -188,14 +167,6 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
         <div className="page-actions">
           <button
             type="button"
-            className="btn btn--dark btn--sm"
-            onClick={onAddManual}
-          >
-            <Icon name="plus" size={16} strokeWidth={2.4} />
-            Tambah paket manual
-          </button>
-          <button
-            type="button"
             className="btn btn--accent btn--sm"
             onClick={onOpenLabelScan}
           >
@@ -226,28 +197,13 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
         ) : null}
       </div>
 
-      <p className="scope-note" role="status">
-        {dateFilter === 'all'
-          ? 'Pencarian mencakup semua tanggal.'
-          : `Pencarian hanya di tanggal terpilih (${dateFilter === 'today' ? 'hari ini' : dateFilter === 'tomorrow' ? 'besok' : formatScheduleDate(customDate)}), bukan semua tanggal.`}
-        {dateFilter !== 'all' ? (
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => setDateFilter('all')}
-          >
-            Cari semua tanggal
-          </button>
-        ) : null}
-      </p>
-
-      <div className="chips" role="tablist" aria-label="Filter tanggal antar">
+      <div className="chips" role="tablist" aria-label="Filter tanggal kirim">
         <button
           type="button"
           className={`chip ${dateFilter === 'all' ? 'is-active' : ''}`}
           onClick={() => setDateFilter('all')}
         >
-          Semua tanggal
+          Semua
         </button>
         <button
           type="button"
@@ -279,10 +235,6 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
 
       {selectedDateKey && dailySummary.total > 0 ? (
         <section className="daily-summary" aria-label="Ringkasan harian">
-          <p className="scope-note scope-note--summary">
-            Ringkasan seluruh paket pada tanggal ini, bukan hasil pencarian
-            atau filter status di bawah.
-          </p>
           <div className="daily-summary-head">
             <div>
               <span className="daily-summary-label">{summaryLabel}</span>
@@ -330,37 +282,12 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
                 <strong>{formatRupiah(dailySummary.cod.collected)}</strong>
               </span>
               <span className="daily-cod-item">
-                Belum terkumpul
+                Belum ditagih
                 <strong>{formatRupiah(dailySummary.cod.outstanding)}</strong>
-              </span>
-              {dailySummary.cod.excluded > 0 ? (
-                <span className="daily-cod-item">
-                  Gagal atau retur, tidak ditagih
-                  <strong>{formatRupiah(dailySummary.cod.excluded)}</strong>
-                </span>
-              ) : null}
-              <span className="daily-cod-item">
-                Total COD tercatat
-                <strong>{formatRupiah(dailySummary.cod.totalAll)}</strong>
               </span>
             </div>
           ) : null}
         </section>
-      ) : null}
-
-      {statusFilter === 'active' || statusFilter === 'problem' ? (
-        <p className="scope-note" role="status">
-          {statusFilter === 'active'
-            ? 'Menampilkan paket aktif dari Dashboard: Belum diantar dan Sedang diantar.'
-            : 'Menampilkan paket bermasalah dari Dashboard: Gagal antar dan Retur ke penjual.'}
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => setStatusFilter('all')}
-          >
-            Semua status
-          </button>
-        </p>
       ) : null}
 
       <div className="chips" role="tablist" aria-label="Filter status paket">
@@ -369,8 +296,7 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
           className={`chip ${statusFilter === 'all' ? 'is-active' : ''}`}
           onClick={() => setStatusFilter('all')}
         >
-          Semua status
-          <span className="chip-count">{counts.all}</span>
+          Status
         </button>
         {STATUS_ORDER.map((key) => (
           <button
@@ -381,7 +307,6 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
           >
             <span className="chip-dot" style={{ background: STATUS[key].color }} />
             {STATUS[key].short}
-            <span className="chip-count">{counts[key]}</span>
           </button>
         ))}
       </div>
@@ -396,10 +321,10 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
             {hasExtraFilter
               ? 'Coba hapus kata kunci atau pilih status lain.'
               : packages.length === 0
-                ? 'Tekan Tambah paket manual untuk isi tanpa foto, atau Foto resi untuk membaca label paket.'
-                : 'Paket dari penerima yang dipilih akan muncul di sini sesuai tanggal antar.'}
+                ? 'Tap pin pada peta atau pilih penerima di tab Cari untuk membuat pengantaran.'
+                : 'Paket dari penerima yang dipilih akan muncul di sini sesuai tanggal kirim.'}
           </p>
-{hasExtraFilter ? (
+          {hasExtraFilter ? (
             <button
               type="button"
               className="btn btn--ghost"
@@ -411,26 +336,7 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
             >
               Tampilkan semua paket
             </button>
-          ) : (
-            <div className="btn-row empty-actions">
-              <button
-                type="button"
-                className="btn btn--dark"
-                onClick={onAddManual}
-              >
-                <Icon name="plus" size={16} strokeWidth={2.4} />
-                Tambah paket manual
-              </button>
-              <button
-                type="button"
-                className="btn btn--accent"
-                onClick={onOpenLabelScan}
-              >
-                <Icon name="camera" size={16} />
-                Foto resi
-              </button>
-            </div>
-          )}
+          ) : null}
         </div>
       ) : (
         <>

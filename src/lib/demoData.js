@@ -1,4 +1,4 @@
-import { dateKey } from './schedule.js'
+import { dateKey } from './schedule'
 
 function dateAt(base, dayOffset, hour, minute = 0) {
   const value = new Date(base)

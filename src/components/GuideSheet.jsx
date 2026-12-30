@@ -11,47 +11,12 @@ const STATUS_HELP = {
   returned: 'Paket dikembalikan ke penjual.',
 }
 
-export default function GuideSheet({ open, onClose, onOpenLabelScan, onAddManual, onOpenSettings }) {
+export default function GuideSheet({ open, onClose }) {
   return (
-    <Sheet open={open} title="Panduan TitikPaket" onClose={onClose}>
+    <Sheet open={open} title="Panduan singkat" onClose={onClose}>
       <div className="guide">
         <section>
-          <h3 className="section-title">Mulai dari sini</h3>
-          <div className="btn-row guide-actions">
-            <button
-              type="button"
-              className="btn btn--accent"
-              onClick={() => {
-                onClose()
-                onOpenLabelScan?.()
-              }}
-            >
-              <Icon name="camera" size={16} />
-              Foto resi
-            </button>
-            <button
-              type="button"
-              className="btn btn--dark"
-              onClick={() => {
-                onClose()
-                onAddManual?.()
-              }}
-            >
-              <Icon name="plus" size={16} strokeWidth={2.4} />
-              Tambah paket manual
-            </button>
-          </div>
-          <p className="note">
-            Foto resi membaca label lalu Anda memeriksa formnya. Tambah paket
-            manual mengisi form yang sama tanpa foto, penerima lama bisa
-            dipilih dan pin wajib ditentukan.
-          </p>
-        </section>
-
-        <div className="divider" />
-
-        <details className="guide-details" open>
-          <summary>Alur singkat</summary>
+          <h3 className="section-title">Alur singkat</h3>
           <ol className="guide-steps">
             <li>
               <span className="guide-step-icon">
@@ -73,8 +38,8 @@ export default function GuideSheet({ open, onClose, onOpenLabelScan, onAddManual
                 <strong>Masukkan paket hari ini</strong>
                 <p>
                   Buka tab Penerima, gunakan mode Pilih untuk beberapa penerima,
-                  lalu tekan Masukkan ke daftar antar hari ini dan periksa pratinjaunya. Nominal COD bisa diisi lewat Ubah
-                  paket; total terkumpul dan belum terkumpul muncul di daftar
+                  lalu tekan Antar paket. Nominal COD bisa diisi lewat Ubah
+                  paket; total terkumpul dan belum ditagih muncul di daftar
                   paket.
                 </p>
               </div>
@@ -143,20 +108,11 @@ export default function GuideSheet({ open, onClose, onOpenLabelScan, onAddManual
               </div>
             </li>
           </ol>
-        </details>
+        </section>
 
         <div className="divider" />
 
-        <details className="guide-details">
-          <summary>Aturan simpan dan ikon peta</summary>
-          <h3 className="section-title">Aturan simpan</h3>
-          <p className="note">
-            Aksi satu ketuk di luar form langsung tersimpan dan memberi
-            toast dengan Urungkan bila akibatnya besar; isian form baru
-            tersimpan saat tombol Simpan ditekan dan menutup form yang
-            berubah selalu bertanya dulu.
-          </p>
-
+        <section>
           <h3 className="section-title">Ikon di peta</h3>
           <div className="guide-keys">
             <div className="guide-key">
@@ -205,73 +161,11 @@ export default function GuideSheet({ open, onClose, onOpenLabelScan, onAddManual
               </div>
             </div>
           </div>
-          <p className="note">
-            Kontrol mode pin di Peta tetap ikon saja tanpa angka. Saat
-            diketuk, labelnya muncul sesaat lalu hilang. Mode sembunyikan
-            pin memberi petunjuk di peta bahwa data tidak hilang. Setiap
-            membuka Peta, pin antar hari ini kembali jadi pilihan awal.
-          </p>
-        </details>
+        </section>
 
         <div className="divider" />
 
-        <details className="guide-details">
-          <summary>Dashboard, istilah, dan titik awal</summary>
-          <h3 className="section-title">Dashboard</h3>
-          <p className="note">
-            Dashboard adalah ringkasan tindakan: paket berikutnya dan
-            peringatan penerima bermasalah di atas tombol berangkat,
-            paket gagal yang perlu dijadwalkan ulang, lalu ringkasan
-            hari ini. Angka statistik dan baris COD bisa diketuk untuk
-            membuka daftar paket dengan filter yang sesuai. COD
-            menjumlah: terkumpul ditambah belum terkumpul ditambah COD
-            gagal atau retur yang tidak ditagih sama dengan total COD
-            tercatat. Grafik 7 hari bisa diketuk per hari, dan tingkat
-            berhasil adalah terkirim dibagi pengantaran yang sudah
-            selesai diproses. Di jadwal mendatang, titik antar adalah
-            jumlah alamat yang didatangi, sedangkan paket adalah jumlah
-            koli.
-          </p>
-          <h3 className="section-title">Istilah yang dipakai</h3>
-          <p className="note">
-            Pin adalah titik lokasi penerima di peta. Paket adalah koli
-            yang diantar, pesanan adalah satu pengantaran untuk penerima
-            yang bisa berisi beberapa paket. Antar adalah pekerjaan
-            mengantarkan, tanggal antar adalah tanggal pengantarannya,
-            dan titik antar adalah satu alamat tujuan dalam rute. Rute
-            hari ini adalah nama halaman urutan antar. Chip Semua status
-            dan Semua aktif menyebut cakupannya, badge Belum diantar
-            berbeda dari Belum dinilai.
-          </p>
-          <h3 className="section-title">Titik awal antar</h3>
-          <p className="note">
-            Di Pengaturan, titik awal bisa dipilih di peta atau diambil
-            dari lokasi Anda dan diberi nama, misalnya Gudang. Titik
-            awal tersimpan mengalahkan lokasi sekarang untuk urutan
-            rute. Menghapus atau menggantinya selalu meminta konfirmasi
-            dan bisa diurungkan dari toast. Jarak urutan dihitung garis
-            lurus untuk menyusun urutan, bukan jarak jalan, dan posisi
-            GPS lama diberi keterangan umurnya.
-          </p>
-          {onOpenSettings ? (
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => {
-                onClose()
-                onOpenSettings()
-              }}
-            >
-              <Icon name="settings" size={16} />
-              Buka Pengaturan titik awal
-            </button>
-          ) : null}
-        </details>
-
-        <div className="divider" />
-
-        <details className="guide-details">
-          <summary>Penilaian penerima</summary>
+        <section>
           <h3 className="section-title">Penilaian penerima</h3>
           <p className="note">
             Setiap pengiriman yang selesai bisa Anda nilai di detail paket:{' '}
@@ -300,13 +194,11 @@ export default function GuideSheet({ open, onClose, onOpenLabelScan, onAddManual
             sheet antar yang ringkas: hanya alamat, paket hari ini, dan
             tombol Telepon, WhatsApp, serta Navigasi.
           </p>
-
-        </details>
+        </section>
 
         <div className="divider" />
 
-        <details className="guide-details">
-          <summary>Status pengantaran</summary>
+        <section>
           <h3 className="section-title">Status pengantaran</h3>
           <div className="guide-status-list">
             {STATUS_ORDER.map((key) => (
@@ -316,54 +208,13 @@ export default function GuideSheet({ open, onClose, onOpenLabelScan, onAddManual
               </div>
             ))}
           </div>
-        </details>
-
-        <div className="divider" />
-
-        <details className="guide-details">
-          <summary>Contoh data dan backup</summary>
-          <h3 className="section-title">Contoh data dan backup</h3>
-          <p className="note">
-            Ingin mencoba dulu? Buka Pengaturan, bagian Data dan backup,
-            lalu Muat contoh data. Data contoh berlabel Contoh pada kartu
-            penerima dan paket, jadi tidak tertukar dengan data asli.
-            Selesai mencoba, tekan Bersihkan data contoh di Pengaturan:
-            hanya contoh dan fotonya yang dihapus, data asli tidak
-            disentuh, dan masih ada tombol Urungkan.
-          </p>
-          <p className="note">
-            Backup: tekan Buat backup JSON di Dashboard bagian Cadangan
-            dan laporan, atau Ekspor backup JSON di Pengaturan. File
-            berisi paket dan penerima untuk dipulihkan nanti, simpan di
-            tempat aman. Impor backup di Pengaturan mengganti data saat
-            ini dengan isi file. Foto bukti dan foto penerima tidak ikut
-            file backup. Laporan CSV di Dashboard hanya tabel untuk
-            dibaca, bukan backup. Lencana Backup basi muncul bila belum
-            pernah backup atau backup terakhir lebih dari sepekan.
-          </p>
-          {onOpenSettings ? (
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => {
-                onClose()
-                onOpenSettings()
-              }}
-            >
-              <Icon name="settings" size={16} />
-              Buka Pengaturan
-            </button>
-          ) : null}
-        </details>
+        </section>
 
         <div className="divider" />
 
         <p className="note">
-          TitikPaket menyimpan data offline di perangkat ini. Foto bukti
-          dan foto penerima tidak ikut file backup JSON, jadi buat backup
-          rutin dari Dashboard atau Pengaturan. Panduan ini selalu bisa
-          dibuka dari tombol Panduan di atas dan dari Pengaturan bagian
-          Bantuan dan panduan.
+          Data tersimpan offline di perangkat ini. Foto bukti dan foto penerima
+          tidak ikut file backup JSON, jadi simpan backup rutin dari Pengaturan.
         </p>
       </div>
     </Sheet>

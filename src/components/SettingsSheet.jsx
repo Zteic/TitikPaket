@@ -1,34 +1,15 @@
-import { useState } from 'react'
+import { useRef } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { APP_VERSION } from '../lib/constants'
 import { buildDemoData, buildDemoPhotoBlobs } from '../lib/demoData'
-import {
-  clearProofs,
-  clearRecipientPhotos,
-  loadAllPhotos,
-  removeProof,
-  removeRecipientPhoto,
-  restoreAllPhotos,
-  saveRecipientPhotos,
-} from '../lib/proofs'
-import {
-  backupMeta,
-  downloadBackupFile,
-  parseBackup,
-} from '../lib/storage'
-import { backupStatusInfo, partitionExampleData } from '../lib/uxRilis3'
+import { saveRecipientPhotos } from '../lib/proofs'
+import { buildBackup, markBackupExported, parseBackup } from '../lib/storage'
+import { formatCoordinate } from '../lib/utils'
 
-// Urutan Pengaturan: bantuan dulu, lalu titik awal, data dan backup,
-// tampilan, dan hapus data paling bawah sebagai zona berbahaya.
-export default function SettingsSheet({
-  open,
-  onClose,
-  onOpenGuide,
-  onPickStartPoint,
-}) {
+export default function SettingsSheet({ open, onClose, onOpenGuide }) {
   const {
     packages,
     recipients,
@@ -44,53 +25,25 @@ export default function SettingsSheet({
     locating,
   } = usePackages()
   const { notify } = useToast()
-  const [startName, setStartName] = useState('')
-  const effectiveStartName =
-    startName || settings.startPoint?.label || 'Gudang'
-  const backup = backupStatusInfo(backupMeta().lastExportedAt)
-  const example = partitionExampleData(packages, recipients)
-  const hasExample =
-    example.exampleRecipients.length > 0 || example.examplePackages.length > 0
+  const fileRef = useRef(null)
 
   const handleExport = () => {
-    try {
-      downloadBackupFile(packages, recipients)
-      notify(
-        'File backup JSON dibuat dan unduhan dimulai. Periksa folder unduhan. Foto tidak ikut file backup.',
-      )
-    } catch {
-      notify(
-        'Backup gagal dibuat. Data belum tercadangkan, coba lagi.',
-        'error',
-      )
-    }
+    const data = buildBackup(packages, recipients)
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: 'application/json',
+    })
+    const url = URL.createObjectURL(blob)
+    const date = new Date().toISOString().slice(0, 10)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `kurirpin-backup-${date}.json`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    markBackupExported()
+    notify('Backup data diunduh.')
   }
-
-  const snapshotAll = async () => {
-    let photos = { proofs: {}, recipientPhotos: {} }
-    try {
-      photos = await loadAllPhotos()
-    } catch {
-      photos = { proofs: {}, recipientPhotos: {} }
-    }
-    return { packages, recipients, photos }
-  }
-
-  const undoRestoreAll = (snapshot) => ({
-    label: 'Urungkan',
-    onClick: async () => {
-      replaceAll(snapshot.packages, snapshot.recipients)
-      try {
-        await restoreAllPhotos(snapshot.photos)
-        notify('Data sebelumnya dipulihkan utuh termasuk foto.')
-      } catch {
-        notify(
-          'Data dipulihkan, tetapi foto gagal dipulihkan di perangkat.',
-          'error',
-        )
-      }
-    },
-  })
 
   const handleImport = async (event) => {
     const file = event.target.files?.[0]
@@ -101,106 +54,32 @@ export default function SettingsSheet({
       const data = parseBackup(text)
       if (
         !window.confirm(
-          `Impor ${data.packages.length} paket dan ${data.recipients.length} penerima? Data saat ini, termasuk riwayat, penilaian, catatan pribadi, dan semua foto, akan diganti.`,
+          `Impor ${data.packages.length} paket & ${data.recipients.length} penerima? Data saat ini akan diganti.`,
         )
       ) {
         return
       }
-      const snapshot = await snapshotAll()
       replaceAll(data.packages, data.recipients)
-      await Promise.allSettled([clearProofs(), clearRecipientPhotos()])
       notify(
-        `${data.packages.length} paket dan ${data.recipients.length} penerima diimpor.`,
-        'default',
-        undoRestoreAll(snapshot),
+        `${data.packages.length} paket & ${data.recipients.length} penerima diimpor.`,
       )
     } catch (error) {
       notify(error.message || 'Gagal impor backup.', 'error')
     }
   }
 
-  const handleClearAll = async () => {
-    if (
-      !window.confirm(
-        'Hapus semua paket dan data penerima? Riwayat, penilaian, catatan pribadi, galeri foto penerima, dan foto bukti ikut hilang.',
-      )
-    ) {
-      return
-    }
-    const snapshot = await snapshotAll()
-    clearAll()
-    await Promise.allSettled([clearProofs(), clearRecipientPhotos()])
-    notify('Semua data dihapus.', 'default', undoRestoreAll(snapshot))
-  }
-
-  const handleClearExample = async () => {
-    if (!hasExample) return
-    if (
-      !window.confirm(
-        `Bersihkan data contoh saja? ${example.exampleRecipients.length} penerima contoh dan ${example.examplePackages.length} paket contoh beserta fotonya dihapus. Data asli Anda tidak disentuh.`,
-      )
-    ) {
-      return
-    }
-    const snapshot = await snapshotAll()
-    replaceAll(example.keptPackages, example.keptRecipients)
-    await Promise.allSettled([
-      ...example.exampleRecipients.map((item) => removeRecipientPhoto(item.id)),
-      ...example.examplePackages.map((item) => removeProof(item.id)),
-    ])
-    notify(
-      'Data contoh dibersihkan. Data asli tetap tersimpan.',
-      'default',
-      undoRestoreAll(snapshot),
-    )
-  }
-
   const handleSetStartFromMe = async () => {
-    const previous = settings.startPoint
-    const label = effectiveStartName.trim() || 'Gudang'
-    if (
-      previous &&
-      !window.confirm(
-        `Ganti titik awal ${previous.label} menjadi ${label} dari lokasi Anda sekarang? Titik awal mengalahkan lokasi sekarang untuk urutan rute.`,
-      )
-    ) {
-      return
-    }
     try {
       const point = await locate()
-      setStartPoint({ ...point, label })
-      setStartName('')
-      notify(`Titik awal ${label} disimpan dari lokasi Anda.`, 'default', {
-        label: 'Urungkan',
-        onClick: () => setStartPoint(previous),
-      })
+      setStartPoint({ ...point, label: 'Lokasi saya' })
+      notify('Titik awal disimpan dari lokasi Anda.')
     } catch (error) {
       notify(error.message || 'Gagal mengambil lokasi.', 'error')
     }
   }
 
-  const handleRenameStart = () => {
-    if (!settings.startPoint) return
-    const previous = settings.startPoint
-    const label = effectiveStartName.trim() || 'Gudang'
-    if (label === previous.label) return
-    setStartPoint({ ...previous, label })
-    setStartName('')
-    notify(`Nama titik awal diganti menjadi ${label}.`, 'default', {
-      label: 'Urungkan',
-      onClick: () => setStartPoint(previous),
-    })
-  }
-
   const loadDemo = () => {
-    if (
-      (packages.length || recipients.length) &&
-      !window.confirm(
-        'Tambahkan data contoh berlabel Contoh? Data asli Anda tetap ada dan contoh bisa dibersihkan sendiri nanti tanpa menghapus data asli.',
-      )
-    ) {
-      return
-    }
+    if (packages.length || recipients.length) return
     const demo = buildDemoData()
     const createdRecipients = new Map()
 
@@ -217,7 +96,6 @@ export default function SettingsSheet({
         ratedAt: item.ratedAt,
         privateNote: item.privateNote || '',
         archivedAt: item.archivedAt || null,
-        isExample: true,
       })
       if (recipient) {
         createdRecipients.set(item.key, recipient)
@@ -226,10 +104,7 @@ export default function SettingsSheet({
 
     const firstRecipient = createdRecipients.values().next().value
     if (firstRecipient) {
-      saveRecipientPhotos(firstRecipient.id, buildDemoPhotoBlobs()).catch(
-        () =>
-          notify('Foto contoh gagal disimpan di perangkat.', 'error'),
-      )
+      saveRecipientPhotos(firstRecipient.id, buildDemoPhotoBlobs()).catch(() => {})
     }
 
     let createdPackages = 0
@@ -254,13 +129,12 @@ export default function SettingsSheet({
         courierRatedAt: item.courierRatedAt || null,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt,
-        isExample: true,
       })
       if (pkg) createdPackages += 1
     })
 
     notify(
-      `${createdRecipients.size} penerima dan ${createdPackages} paket contoh berlabel Contoh ditambahkan. Bersihkan lewat tombol Bersihkan data contoh di sini.`,
+      `${createdRecipients.size} penerima dan ${createdPackages} riwayat paket contoh ditambahkan.`,
     )
   }
 
@@ -268,197 +142,19 @@ export default function SettingsSheet({
     <Sheet open={open} title="Pengaturan" onClose={onClose}>
       <div className="settings">
         <section>
-          <h3 className="section-title">Bantuan dan panduan</h3>
-          <p className="section-desc">
-            Alur singkat, arti ikon peta, aturan simpan, contoh data, dan
-            cara backup, dengan tombol aksi langsung.
-          </p>
-          <div className="btn-row">
-            <button
-              type="button"
-              className="btn btn--dark btn--sm"
-              onClick={onOpenGuide}
-            >
-              <Icon name="message" size={16} />
-              Buka Panduan
-            </button>
-          </div>
-        </section>
-
-        <div className="divider" />
-
-        <section>
-          <h3 className="section-title">Titik awal antar</h3>
-          <p className="section-desc">
-            Titik berangkat untuk menyusun urutan antar terdekat, misalnya
-            gudang. Titik awal tersimpan mengalahkan lokasi sekarang:
-            paket berikutnya dan rute dihitung dari titik ini, bukan GPS
-            Anda saat ini, sampai Anda memilih Pakai lokasi sekarang di
-            Rute hari ini.
-          </p>
-          {settings.startPoint ? (
-            <div className="start-point">
-              <Icon name="target" size={18} />
-              <div>
-                <strong>{settings.startPoint.label}</strong>
-                <span>Titik tersimpan di peta</span>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => {
-                  const previous = settings.startPoint
-                  if (
-                    !window.confirm(
-                      `Hapus titik awal ${previous.label}? Urutan rute kembali memakai lokasi Anda saat ini.`,
-                    )
-                  ) {
-                    return
-                  }
-                  setStartPoint(null)
-                  setStartName('')
-                  notify('Titik awal dihapus.', 'default', {
-                    label: 'Urungkan',
-                    onClick: () => setStartPoint(previous),
-                  })
-                }}
-                aria-label="Hapus titik awal"
-              >
-                <Icon name="trash" size={18} />
-              </button>
-            </div>
-          ) : (
-            <p className="empty-inline">
-              Belum ada titik awal. Urutan memakai lokasi Anda saat ini.
-            </p>
-          )}
-          <label className="field">
-            <span>Nama titik awal</span>
-            <input
-              type="text"
-              value={effectiveStartName}
-              maxLength={40}
-              placeholder="cth. Gudang"
-              onChange={(event) => setStartName(event.target.value)}
-            />
-          </label>
-          <div className="btn-row">
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => onPickStartPoint?.(effectiveStartName)}
-            >
-              <Icon name="map" size={16} />
-              Pilih di peta
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={handleSetStartFromMe}
-              disabled={locating}
-            >
-              <Icon name="locate" size={16} />
-              {locating ? 'Mengambil lokasi...' : 'Ambil lokasi saya'}
-            </button>
-            {settings.startPoint &&
-            effectiveStartName.trim() !== settings.startPoint.label ? (
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm"
-                onClick={handleRenameStart}
-              >
-                <Icon name="check" size={16} />
-                Simpan nama
-              </button>
-            ) : null}
-          </div>
-        </section>
-
-        <div className="divider" />
-
-        <section>
-          <h3 className="section-title">Data dan backup</h3>
-          <p className="section-desc">
-            Data paket dan penerima tersimpan offline di perangkat ini.
-            {` ${backup.label}. ${backup.detail}`}
-          </p>
-          {backup.stale && (packages.length || recipients.length) ? (
-            <p className="save-warning" role="alert">
-              Backup sudah basi. Buat backup JSON baru agar data tidak
-              hilang saat cache browser dibersihkan.
-            </p>
-          ) : null}
-          <div className="btn-row">
-            <button type="button" className="btn btn--dark btn--sm" onClick={handleExport}>
-              <Icon name="download" size={16} />
-              Ekspor backup JSON
-            </button>
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => document.getElementById('titikpaket-import')?.click()}
-            >
-              <Icon name="upload" size={16} />
-              Impor backup
-            </button>
-            <input
-              id="titikpaket-import"
-              type="file"
-              accept="application/json,.json"
-              hidden
-              onChange={handleImport}
-            />
-          </div>
-          <p className="section-desc">
-            Data contoh berlabel Contoh pada kartu penerima dan paket,
-            jadi tidak tertukar dengan data asli dan bisa dibersihkan
-            sendiri.
-          </p>
-          <div className="btn-row">
-            <button type="button" className="btn btn--ghost btn--sm" onClick={loadDemo}>
-              Muat contoh data
-            </button>
-            {hasExample ? (
-              <button
-                type="button"
-                className="btn btn--ghost btn--sm"
-                onClick={handleClearExample}
-              >
-                <Icon name="trash" size={16} />
-                Bersihkan data contoh
-              </button>
-            ) : null}
-          </div>
-        </section>
-
-        <div className="divider" />
-
-        <section>
           <h3 className="section-title">Tampilan</h3>
           <p className="section-desc">
-            Pilih tema dan ukuran teks. Perubahan langsung tersimpan di
-            perangkat ini.
+            Pilih tema dan ukuran teks. Perubahan langsung tersimpan di perangkat
+            ini.
           </p>
           <div className="setting-block">
             <span className="setting-label">Tema</span>
-            <div
-              className="segmented segmented--three"
-              role="group"
-              aria-label="Tema tampilan"
-            >
+            <div className="segmented" role="group" aria-label="Tema tampilan">
               <button
                 type="button"
-                className={`segment ${settings.theme === 'system' ? 'is-active' : ''}`}
-                onClick={() => setTheme('system')}
-                aria-pressed={settings.theme === 'system'}
-              >
-                Ikuti perangkat
-              </button>
-              <button
-                type="button"
-                className={`segment ${settings.theme === 'light' ? 'is-active' : ''}`}
+                className={`segment ${settings.theme === 'dark' ? '' : 'is-active'}`}
                 onClick={() => setTheme('light')}
-                aria-pressed={settings.theme === 'light'}
+                aria-pressed={settings.theme !== 'dark'}
               >
                 Terang
               </button>
@@ -510,16 +206,93 @@ export default function SettingsSheet({
         <div className="divider" />
 
         <section>
-          <h3 className="section-title">Zona berbahaya</h3>
+          <h3 className="section-title">Titik awal / gudang</h3>
           <p className="section-desc">
-            Menghapus semua data asli dan contoh sekaligus. Untuk contoh
-            saja gunakan Bersihkan data contoh di bagian Data dan backup.
+            Dipakai sebagai titik berangkat saat menyusun rute antar terdekat.
           </p>
+          {settings.startPoint ? (
+            <div className="start-point">
+              <Icon name="target" size={18} />
+              <div>
+                <strong>{settings.startPoint.label}</strong>
+                <span className="mono">
+                  {formatCoordinate(settings.startPoint.lat)},{' '}
+                  {formatCoordinate(settings.startPoint.lng)}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setStartPoint(null)}
+                aria-label="Hapus titik awal"
+              >
+                <Icon name="trash" size={18} />
+              </button>
+            </div>
+          ) : (
+            <p className="empty-inline">Belum ada titik awal.</p>
+          )}
           <div className="btn-row">
             <button
               type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={handleSetStartFromMe}
+              disabled={locating}
+            >
+              <Icon name="locate" size={16} />
+              {locating ? 'Mengambil lokasi...' : 'Ambil lokasi saya'}
+            </button>
+          </div>
+        </section>
+
+        <div className="divider" />
+
+        <section>
+          <h3 className="section-title">Data & backup</h3>
+          <p className="section-desc">
+            Data paket dan penerima tersimpan offline di perangkat ini. Backup
+            rutin agar tidak hilang saat cache browser dibersihkan.
+          </p>
+          <div className="btn-row">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={handleExport}>
+              <Icon name="download" size={16} />
+              Ekspor backup
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => fileRef.current?.click()}
+            >
+              <Icon name="upload" size={16} />
+              Impor backup
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={handleImport}
+            />
+          </div>
+          <div className="btn-row">
+            {packages.length === 0 && recipients.length === 0 ? (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={loadDemo}>
+                Muat contoh data
+              </button>
+            ) : null}
+            <button
+              type="button"
               className="btn btn--danger-ghost btn--sm"
-              onClick={handleClearAll}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Hapus semua paket dan data penerima? Tindakan ini tidak bisa dibatalkan.',
+                  )
+                ) {
+                  clearAll()
+                  notify('Semua data dihapus.')
+                }
+              }}
             >
               <Icon name="trash" size={16} />
               Hapus semua data
@@ -529,8 +302,27 @@ export default function SettingsSheet({
 
         <div className="divider" />
 
+        <section>
+          <h3 className="section-title">Bantuan</h3>
+          <p className="section-desc">
+            Lihat alur singkat, arti ikon peta, dan legenda status pengantaran.
+          </p>
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={onOpenGuide}
+            >
+              <Icon name="flag" size={16} />
+              Panduan singkat
+            </button>
+          </div>
+        </section>
+
+        <div className="divider" />
+
         <p className="about">
-          TitikPaket v{APP_VERSION} • {packages.length} paket • {recipients.length}{' '}
+          KurirPin v{APP_VERSION} • {packages.length} paket • {recipients.length}{' '}
           penerima • Peta OpenStreetMap
         </p>
       </div>

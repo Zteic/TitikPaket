@@ -12,8 +12,6 @@ import { attemptLabel } from '../lib/attempts'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { telLink, waLink, formatDate, formatRupiah } from '../lib/utils'
-import RecipientPhotoField from './RecipientPhotoField'
-import { phoneIssue } from '../lib/uxRilis2'
 
 export default function DetailSheet({
   pkg,
@@ -30,52 +28,26 @@ export default function DetailSheet({
   onStartNavigation,
   recipientAggregate,
   myPos,
-  onBack = null,
-  backLabel = '',
 }) {
-  const { reschedulePackage, restorePackageSnapshot, packages } = usePackages()
+  const { reschedulePackage } = usePackages()
   const { notify } = useToast()
   const [rescheduleDate, setRescheduleDate] = useState(tomorrowKey())
   if (!pkg) return null
   const distance = myPos ? distanceMeters(myPos, pkg) : null
   const active = isActiveDelivery(pkg)
-  const contactPhone = pkg.phone || recipient?.phone || ''
-  const wa = waLink(contactPhone)
-  const tel = telLink(contactPhone)
-  const snapshotIndex = packages.findIndex((item) => item.id === pkg.id)
-  const undoSnapshot = {
-    label: 'Urungkan',
-    onClick: () => restorePackageSnapshot(pkg, snapshotIndex),
-  }
-  const handleReschedule = (date, label) => {
-    if (!date || date < tomorrowKey()) {
-      notify('Tanggal jadwal ulang harus besok atau setelahnya.', 'error')
-      return
-    }
-    if (reschedulePackage(pkg.id, date)) {
-      notify(`${pkg.name} dijadwalkan ulang ${label}.`, 'default', undoSnapshot)
-      onClose()
-    }
-  }
-  const handleRate = (id, patch) => {
-    onUpdate?.(id, patch)
-    notify('Penilaian tersimpan.', 'default', undoSnapshot)
-  }
+  const linked = Boolean(recipient)
+  const wa = linked ? null : waLink(pkg.phone)
+  const tel = linked ? null : telLink(pkg.phone)
 
   return (
     <Sheet open={open} title="Detail paket" onClose={onClose}>
       <div className="detail">
-        {onBack ? (
-          <button type="button" className="link-btn history-back" onClick={onBack}>
-            ← {backLabel || 'Kembali'}
-          </button>
-        ) : null}
         <div className="detail-head">
           <div>
             <h3>{pkg.name}</h3>
             <p className="detail-sub">
-              {contactPhone || 'Tanpa nomor telepon'}
-              {distance !== null ? ` • ${formatDistance(distance)} garis lurus dari lokasi Anda` : ''}
+              {pkg.phone || 'Tanpa nomor telepon'}
+              {distance !== null ? ` • ${formatDistance(distance)} dari lokasi Anda` : ''}
             </p>
           </div>
           <StatusBadge status={pkg.status} short />
@@ -100,25 +72,14 @@ export default function DetailSheet({
           <p>{pkg.quantity} paket</p>
         </div>
 
-        <div className="detail-row">
-          <Icon name="package" size={17} />
-          <p>
-            {pkg.trackingNumber ? (
-              <>
-                No. resi <strong>{pkg.trackingNumber}</strong>
-              </>
-            ) : (
-              'No. resi belum diisi'
-            )}
-            <button
-              type="button"
-              className="link-btn detail-link"
-              onClick={() => onEdit(pkg)}
-            >
-              {pkg.trackingNumber ? 'Ubah nomor resi' : 'Isi nomor resi'}
-            </button>
-          </p>
-        </div>
+        {pkg.trackingNumber ? (
+          <div className="detail-row">
+            <Icon name="package" size={17} />
+            <p>
+              No. resi <strong>{pkg.trackingNumber}</strong>
+            </p>
+          </div>
+        ) : null}
 
         {pkg.codAmount > 0 ? (
           <div className="detail-row detail-row--cod">
@@ -159,35 +120,10 @@ export default function DetailSheet({
           </div>
         ) : null}
 
-{recipient ? (
-          <>
-            <RecipientPhotoField
-              key={recipient.id}
-              recipientId={recipient.id}
-              immediate
-              editable
-              hideWhenEmpty={false}
-            />
-            <p className="field-hint">
-              Foto patokan penerima. Riwayat pesanan hanya bisa dibuka dari
-              tab Penerima.
-            </p>
-          </>
-        ) : null}
-
         <div className="detail-row">
           <Icon name="pin" size={17} />
-          <p>
-            Pin tujuan tersimpan{pkg.address ? ` di ${pkg.address}` : ''}.
-            {onShowOnMap ? (
-              <button
-                type="button"
-                className="link-btn detail-link"
-                onClick={() => onShowOnMap(pkg)}
-              >
-                Lihat pin di peta
-              </button>
-            ) : null}
+          <p className="mono">
+            {pkg.lat.toFixed(6)}, {pkg.lng.toFixed(6)}
           </p>
         </div>
 
@@ -200,19 +136,15 @@ export default function DetailSheet({
 
         <span className="field-label">Status pengantaran</span>
         <StatusPicker value={pkg.status} onChange={(status) => onStatusChange(pkg.id, status)} />
-        <p className="field-hint save-pattern-hint">
-          Ketuk status langsung tersimpan.
-        </p>
 
         {pkg.status === 'failed' ? (
           <label className="field fail-field">
             <span className="field-label">Alasan gagal antar</span>
             <select
               value={pkg.failureReason || ''}
-              onChange={(event) => {
+              onChange={(event) =>
                 onUpdate?.(pkg.id, { failureReason: event.target.value })
-                notify('Alasan gagal tersimpan.', 'default', undoSnapshot)
-              }}
+              }
             >
               <option value="">Pilih alasan...</option>
               {FAILURE_REASONS.map((reason) => (
@@ -221,7 +153,6 @@ export default function DetailSheet({
                 </option>
               ))}
             </select>
-            <span className="field-hint">Alasan langsung tersimpan.</span>
           </label>
         ) : null}
 
@@ -232,7 +163,12 @@ export default function DetailSheet({
               <button
                 type="button"
                 className="btn btn--accent btn--sm"
-                onClick={() => handleReschedule(tomorrowKey(), 'besok')}
+                onClick={() => {
+                  if (reschedulePackage(pkg.id, tomorrowKey())) {
+                    notify(`${pkg.name} dijadwalkan ulang besok.`)
+                    onClose()
+                  }
+                }}
               >
                 <Icon name="calendar" size={16} />
                 Besok
@@ -247,13 +183,15 @@ export default function DetailSheet({
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
-                disabled={!rescheduleDate || rescheduleDate < tomorrowKey()}
-                onClick={() =>
-                  handleReschedule(
-                    rescheduleDate,
-                    formatScheduleDate(rescheduleDate),
-                  )
-                }
+                disabled={!rescheduleDate}
+                onClick={() => {
+                  if (reschedulePackage(pkg.id, rescheduleDate)) {
+                    notify(
+                      `${pkg.name} dijadwalkan ulang ${formatScheduleDate(rescheduleDate)}.`,
+                    )
+                    onClose()
+                  }
+                }}
               >
                 Jadwalkan
               </button>
@@ -277,10 +215,7 @@ export default function DetailSheet({
 
         {!active && recipient ? (
           <>
-            <RatingControl pkg={pkg} onRate={handleRate} />
-            <p className="field-hint save-pattern-hint">
-              Penilaian langsung tersimpan.
-            </p>
+            <RatingControl pkg={pkg} onRate={onUpdate} />
             {recipientAggregate ? (
               <div className="rating-summary">
                 <RatingBadge rating={recipientAggregate.rating} />
@@ -296,7 +231,7 @@ export default function DetailSheet({
           </div>
         ) : null}
 
-        {(active || tel || wa) ? (
+        {(active || !linked) ? (
           <div className="detail-actions">
             {active && onStartNavigation ? (
               <button
@@ -318,25 +253,23 @@ export default function DetailSheet({
                 Buka rute antar
               </button>
             ) : null}
-{tel ? (
-              <a className="btn btn--ghost" href={tel}>
-                <Icon name="phone" size={17} />
-                Telepon
-              </a>
-            ) : null}
-            {wa ? (
-              <a className="btn btn--ghost" href={wa} target="_blank" rel="noreferrer">
-                <Icon name="message" size={17} />
-                WhatsApp
-              </a>
+            {!linked ? (
+              <>
+                {tel ? (
+                  <a className="btn btn--ghost" href={tel}>
+                    <Icon name="phone" size={17} />
+                    Telepon
+                  </a>
+                ) : null}
+                {wa ? (
+                  <a className="btn btn--ghost" href={wa} target="_blank" rel="noreferrer">
+                    <Icon name="message" size={17} />
+                    WhatsApp
+                  </a>
+                ) : null}
+              </>
             ) : null}
           </div>
-        ) : null}
-
-{phoneIssue(contactPhone, tel, wa) ? (
-          <p className="field-hint phone-issue" role="status">
-            {phoneIssue(contactPhone, tel, wa)}
-          </p>
         ) : null}
 
         <div className="detail-actions detail-actions--backup">
@@ -353,7 +286,7 @@ export default function DetailSheet({
 
         <div className="detail-footer">
           {onShowOnMap ? (
-            <button type="button" className="btn btn--ghost" onClick={() => onShowOnMap(pkg)}>
+            <button type="button" className="btn btn--ghost" onClick={onShowOnMap}>
               <Icon name="map" size={17} />
               Lihat di peta
             </button>
@@ -366,12 +299,7 @@ export default function DetailSheet({
             type="button"
             className="btn btn--danger-ghost"
             onClick={() => {
-              if (
-                window.confirm(
-                  `Hapus paket "${pkg.name}"? Riwayat percobaan, penilaian pesanan ini, dan foto bukti ikut hilang. Data penerima tetap tersimpan.`,
-                )
-              )
-                onDelete(pkg.id)
+              if (window.confirm(`Hapus paket "${pkg.name}"?`)) onDelete(pkg.id)
             }}
           >
             <Icon name="trash" size={17} />
