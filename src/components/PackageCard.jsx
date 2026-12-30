@@ -1,7 +1,5 @@
 import Icon from './Icon'
 import StatusBadge from './StatusBadge'
-import { RatingBadge } from './RatingControl'
-import { ratingMeta } from '../lib/constants'
 import { distanceMeters, formatDistance, isActiveDelivery } from '../lib/geo'
 import { formatScheduleDate, isTodayKey } from '../lib/schedule'
 import { formatRupiah } from '../lib/utils'
@@ -11,7 +9,6 @@ import { formatRupiah } from '../lib/utils'
 // kanan card, sejajar vertikal di tengah, supaya tidak menumpuk di bawah.
 export default function PackageCard({
   pkg,
-  aggregate,
   myPos,
   onOpen,
   orderNumber = null,
@@ -20,7 +17,6 @@ export default function PackageCard({
   onMoveUp,
   onMoveDown,
 }) {
-  const meta = ratingMeta(aggregate?.rating)
   const distance = myPos ? distanceMeters(myPos, pkg) : null
   const active = isActiveDelivery(pkg)
   const schedule = formatScheduleDate(pkg.deliveryDate)
@@ -35,8 +31,8 @@ export default function PackageCard({
 
   return (
     <article
-      className={`pkg-card rcp-card rcp-card--${meta.key}`}
-      aria-label={`${pkg.name}, penilaian kurir ${meta.label}`}
+      className="pkg-card rcp-card"
+      aria-label={pkg.name}
       role="button"
       tabIndex={0}
       onClick={() => onOpen(pkg)}
@@ -51,7 +47,6 @@ export default function PackageCard({
               </span>
             ) : null}
             <h3>{pkg.name}</h3>
-            <RatingBadge rating={aggregate?.rating} />
             <StatusBadge status={pkg.status} short />
           </div>
           <span className="pkg-phone">{pkg.phone || 'Tanpa nomor telepon'}</span>

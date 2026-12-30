@@ -2,11 +2,9 @@ import { useState } from 'react'
 import Sheet from './Sheet'
 import Icon from './Icon'
 import StatusBadge from './StatusBadge'
-import { RatingBadge, RatingSummary } from './RatingControl'
 import { STATUS, STATUS_ORDER } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import RecipientPhotoField from './RecipientPhotoField'
-import { aggregateRating, ratingTagLabels } from '../lib/rating'
 import { formatScheduleDate, todayKey } from '../lib/schedule'
 import { attemptLabel } from '../lib/attempts'
 import { formatDate, formatRupiah, telLink, waLink } from '../lib/utils'
@@ -14,13 +12,13 @@ import { PRIVATE_NOTE_MAX } from '../lib/storage'
 
 // Dua mode sheet penerima:
 // - mode "detail" (dari navbar Penerima / detail paket): informasi lengkap
-//   data penerima: statistik, agregat penilaian ringkas, catatan pribadi,
-//   arsip/edit/hapus. Tombol Riwayat hanya tampil bila allowHistory
-//   (dibuka lewat navbar Penerima); jalur lain tidak bisa membuka riwayat.
+//   data penerima: statistik, catatan pribadi, arsip/edit/hapus. Tombol
+//   Riwayat hanya tampil bila allowHistory (dibuka lewat navbar Penerima);
+//   jalur lain tidak bisa membuka riwayat.
 // - mode "delivery" (dari navbar Peta): hanya yang dibutuhkan saat
-//   mengantar: nama, badge agregat kecil, alamat/petunjuk, paket aktif
-//   hari ini, Telepon/WhatsApp/Navigasi, dan aksi antar. Tanpa riwayat,
-//   catatan pribadi, kontrol penilaian, arsip, edit, dan statistik lama.
+//   mengantar: nama, alamat/petunjuk, paket aktif hari ini,
+//   Telepon/WhatsApp/Navigasi, dan aksi antar. Tanpa riwayat, catatan
+//   pribadi, arsip, edit, dan statistik lama.
 export default function RecipientDetailSheet({
   recipient,
   orders,
@@ -60,7 +58,6 @@ export default function RecipientDetailSheet({
   const distance = myPos ? distanceMeters(myPos, recipient) : null
   const tel = telLink(recipient.phone)
   const wa = waLink(recipient.phone)
-  const aggregate = aggregateRating(recipient, orders)
   const sorted = [...orders].sort(
     (a, b) =>
       b.deliveryDate.localeCompare(a.deliveryDate) || b.createdAt - a.createdAt,
@@ -99,7 +96,6 @@ export default function RecipientDetailSheet({
           >
             ← Kembali ke data penerima
           </button>
-          <RatingSummary aggregate={aggregate} />
           {sorted.length === 0 ? (
             <p className="empty-inline">
               Belum ada pesanan untuk penerima ini.
@@ -154,8 +150,6 @@ export default function RecipientDetailSheet({
               ) : (
                 <div className="history-list">
                   {filteredHistory.map((pkg) => {
-                    const finished = !isActiveDelivery(pkg)
-                    const tagLabels = ratingTagLabels(pkg.courierRatingTags)
                     return (
                       <button
                         key={pkg.id}
@@ -176,16 +170,6 @@ export default function RecipientDetailSheet({
                           {pkg.attempts?.length ? (
                             <span className="history-attempts">
                               Percobaan: {pkg.attempts.map((attempt) => `${formatScheduleDate(attempt.date)} ${attemptLabel(attempt)}`).join('; ')}
-                            </span>
-                          ) : null}
-                          {finished ? (
-                            <span className="history-rating">
-                              <RatingBadge rating={pkg.courierRating} />
-                              {tagLabels.length
-                                ? ` ${tagLabels.join(', ')}`
-                                : pkg.courierRating
-                                  ? ''
-                                  : ' pesanan ini belum dinilai'}
                             </span>
                           ) : null}
                         </span>
@@ -213,9 +197,7 @@ export default function RecipientDetailSheet({
           <div className="detail-head-main">
             <div className="detail-title-row">
               <h3>{recipient.name}</h3>
-              {delivery ? (
-                <RatingBadge rating={aggregate.rating} />
-              ) : isRegular ? (
+              {!delivery && isRegular ? (
                 <span className="repeat-badge">
                   <Icon name="refresh" size={12} />
                   Pelanggan tetap
@@ -238,7 +220,7 @@ export default function RecipientDetailSheet({
               {recipient.archivedAt
                 ? ` sejak ${formatDate(recipient.archivedAt)}`
                 : ''}
-              . Riwayat, penilaian, dan catatan pribadi tetap tersimpan.
+              . Riwayat dan catatan pribadi tetap tersimpan.
             </span>
           </p>
         ) : null}
@@ -317,8 +299,6 @@ export default function RecipientDetailSheet({
                 <span className="stat-label">terkirim</span>
               </div>
             </div>
-
-            <RatingSummary aggregate={aggregate} />
 
             <div className="private-note">
               <label className="field">

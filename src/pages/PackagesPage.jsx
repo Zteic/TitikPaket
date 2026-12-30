@@ -7,13 +7,11 @@ import { isActiveDelivery, orderDeliveries } from '../lib/geo'
 import { searchPackages } from '../lib/search'
 import { formatScheduleDate, todayKey, tomorrowKey } from '../lib/schedule'
 import { summarizeCod } from '../lib/reporting'
-import { aggregateRatingsByRecipient } from '../lib/rating'
 import { formatRupiah } from '../lib/utils'
 
 export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan }) {
   const {
     packages,
-    recipients,
     myPos,
     settings,
     setDeliverySequence,
@@ -25,10 +23,6 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
   const [customDate, setCustomDate] = useState(presetDate || todayKey())
   const [query, setQuery] = useState('')
 
-  const aggregates = useMemo(
-    () => aggregateRatingsByRecipient(recipients, packages),
-    [recipients, packages],
-  )
   const today = todayKey()
   const origin = settings.startPoint || myPos || null
   const selectedDateKey =
@@ -364,9 +358,6 @@ export default function PackagesPage({ onOpenDetail, datePreset, onOpenLabelScan
                 <PackageCard
                   key={pkg.id}
                   pkg={pkg}
-                  aggregate={
-                    pkg.recipientId ? aggregates.get(pkg.recipientId) : null
-                  }
                   myPos={myPos}
                   onOpen={onOpenDetail}
                   orderNumber={orderNumber}

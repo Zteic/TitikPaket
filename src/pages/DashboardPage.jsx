@@ -3,7 +3,6 @@ import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { isActiveDelivery, orderDeliveries } from '../lib/geo'
-import { aggregateRatingsByRecipient } from '../lib/rating'
 import {
   buildDeliveriesCsv,
   buildSevenDayReport,
@@ -84,7 +83,7 @@ export default function DashboardPage({
   onOpenDetail,
   onStartNavigation,
 }) {
-  const { packages, recipients, settings, myPos, reschedulePackage } = usePackages()
+  const { packages, settings, myPos, reschedulePackage } = usePackages()
   const { notify } = useToast()
   const today = todayKey()
   const report = useMemo(() => buildSevenDayReport(packages, today), [packages, today])
@@ -118,20 +117,6 @@ export default function DashboardPage({
     const origin = settings.startPoint || myPos || null
     return orderDeliveries(activeToday, origin)[0] || activeToday[0]
   }, [todayPackages, settings.startPoint, myPos])
-  const problematicToday = useMemo(() => {
-    const aggregates = aggregateRatingsByRecipient(recipients, packages)
-    const names = new Map(recipients.map((item) => [item.id, item.name]))
-    const found = new Map()
-    todayPackages
-      .filter(isActiveDelivery)
-      .forEach((pkg) => {
-        if (!pkg.recipientId) return
-        if (aggregates.get(pkg.recipientId)?.rating !== 'bermasalah') return
-        found.set(pkg.recipientId, names.get(pkg.recipientId) || pkg.name)
-      })
-    return [...found.values()]
-  }, [recipients, packages, todayPackages])
-
   const failedUnscheduled = useMemo(
     () =>
       packages
@@ -234,15 +219,6 @@ export default function DashboardPage({
           </p>
         )}
 
-        {problematicToday.length ? (
-          <div className="dash-warn" role="alert">
-            <Icon name="alert" size={16} />
-            <span>
-              Penerima bermasalah ada paket hari ini: {problematicToday.join(', ')}.
-              Hubungi dulu sebelum berangkat.
-            </span>
-          </div>
-        ) : null}
       </section>
 
       <section className="dash-quick" aria-label="Akses cepat">

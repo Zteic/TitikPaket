@@ -3,8 +3,6 @@ import RecipientCard from '../components/RecipientCard'
 import Icon from '../components/Icon'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
-import { RECIPIENT_RATING_ORDER, RECIPIENT_RATINGS } from '../lib/constants'
-import { aggregateRatingsByRecipient } from '../lib/rating'
 import { distanceMeters } from '../lib/geo'
 import { searchRecipients } from '../lib/search'
 import { todayKey } from '../lib/schedule'
@@ -20,7 +18,7 @@ export default function RecipientsPage({
   const [selectedIds, setSelectedIds] = useState([])
   const [selectionMode, setSelectionMode] = useState(false)
   const [sortMode, setSortMode] = useState('name')
-  const [ratingFilter, setRatingFilter] = useState('all')
+  const [listFilter, setListFilter] = useState('all')
 
   const statsMap = useMemo(() => {
     const map = new Map()
@@ -54,42 +52,17 @@ export default function RecipientsPage({
     return map
   }, [packages])
 
-  const aggregates = useMemo(
-    () => aggregateRatingsByRecipient(recipients, packages),
-    [recipients, packages],
-  )
-
-  const ratingCounts = useMemo(() => {
-    const active = recipients.filter((recipient) => !recipient.archivedAt)
-    const counts = {
-      all: active.length,
-      belum: 0,
-      arsip: recipients.length - active.length,
-    }
-    RECIPIENT_RATING_ORDER.forEach((key) => {
-      counts[key] = 0
-    })
-    active.forEach((recipient) => {
-      const key = aggregates.get(recipient.id)?.key || 'belum'
-      if (RECIPIENT_RATINGS[key]) counts[key] += 1
-      else counts.belum += 1
-    })
-    return counts
-  }, [recipients, aggregates])
+  const counts = useMemo(() => {
+    const active = recipients.filter((recipient) => !recipient.archivedAt).length
+    return { all: active, arsip: recipients.length - active }
+  }, [recipients])
 
   const visible = useMemo(() => {
     const searched = searchRecipients(recipients, query)
     const list =
-      ratingFilter === 'arsip'
+      listFilter === 'arsip'
         ? searched.filter((recipient) => recipient.archivedAt)
-        : searched.filter(
-            (recipient) =>
-              !recipient.archivedAt &&
-              (ratingFilter === 'all' ||
-                (ratingFilter === 'belum'
-                  ? aggregates.get(recipient.id)?.key === 'belum'
-                  : aggregates.get(recipient.id)?.key === ratingFilter)),
-          )
+        : searched.filter((recipient) => !recipient.archivedAt)
     if (sortMode === 'distance' && myPos) {
       return [...list].sort(
         (a, b) =>
@@ -98,7 +71,7 @@ export default function RecipientsPage({
       )
     }
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'id'))
-  }, [recipients, query, ratingFilter, sortMode, myPos, aggregates])
+  }, [recipients, query, listFilter, sortMode, myPos])
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
   const selectedRecipients = useMemo(
@@ -163,8 +136,8 @@ export default function RecipientsPage({
         <div>
           <h1>Data penerima</h1>
           <p className="page-sub">
-            {ratingCounts.all} penerima aktif
-            {ratingCounts.arsip ? ` • ${ratingCounts.arsip} diarsipkan` : ''}
+            {counts.all} penerima aktif
+            {counts.arsip ? ` • ${counts.arsip} diarsipkan` : ''}
           </p>
         </div>
         <div className="page-actions">
@@ -233,56 +206,25 @@ export default function RecipientsPage({
         ) : null}
       </div>
 
-      <div className="chips" role="group" aria-label="Filter penilaian penerima">
+      <div className="chips" role="group" aria-label="Filter daftar penerima">
         <button
           type="button"
-          className={`chip ${ratingFilter === 'all' ? 'is-active' : ''}`}
-          aria-pressed={ratingFilter === 'all'}
-          onClick={() => setRatingFilter('all')}
+          className={`chip ${listFilter === 'all' ? 'is-active' : ''}`}
+          aria-pressed={listFilter === 'all'}
+          onClick={() => setListFilter('all')}
         >
           Semua
-          <span className="chip-count">{ratingCounts.all}</span>
-        </button>
-        {RECIPIENT_RATING_ORDER.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className={`chip ${ratingFilter === key ? 'is-active' : ''}`}
-            aria-pressed={ratingFilter === key}
-            onClick={() => setRatingFilter(key)}
-          >
-            <span
-              className="chip-dot"
-              style={{ background: RECIPIENT_RATINGS[key].color }}
-              aria-hidden="true"
-            />
-            {RECIPIENT_RATINGS[key].label}
-            <span className="chip-count">{ratingCounts[key]}</span>
-          </button>
-        ))}
-        <button
-          type="button"
-          className={`chip ${ratingFilter === 'belum' ? 'is-active' : ''}`}
-          aria-pressed={ratingFilter === 'belum'}
-          onClick={() => setRatingFilter('belum')}
-        >
-          <span
-            className="chip-dot"
-            style={{ background: '#a3a3a3' }}
-            aria-hidden="true"
-          />
-          Belum dinilai
-          <span className="chip-count">{ratingCounts.belum}</span>
+          <span className="chip-count">{counts.all}</span>
         </button>
         <button
           type="button"
-          className={`chip ${ratingFilter === 'arsip' ? 'is-active' : ''}`}
-          aria-pressed={ratingFilter === 'arsip'}
-          onClick={() => setRatingFilter('arsip')}
+          className={`chip ${listFilter === 'arsip' ? 'is-active' : ''}`}
+          aria-pressed={listFilter === 'arsip'}
+          onClick={() => setListFilter('arsip')}
         >
           <Icon name="archive" size={14} />
           Arsip
-          <span className="chip-count">{ratingCounts.arsip}</span>
+          <span className="chip-count">{counts.arsip}</span>
         </button>
       </div>
 
@@ -313,10 +255,8 @@ export default function RecipientsPage({
           <p>
             {recipients.length === 0
               ? 'Tap peta untuk menyimpan pin penerima pertama, lalu data akan muncul di sini.'
-              : ratingFilter === 'arsip'
+              : listFilter === 'arsip'
                 ? 'Belum ada penerima yang diarsipkan.'
-                : ratingFilter !== 'all'
-                  ? 'Tidak ada penerima dengan penilaian ini. Coba filter lain.'
                 : 'Coba kata kunci lain atau potongan nomor telepon.'}
           </p>
         </div>
@@ -328,7 +268,6 @@ export default function RecipientsPage({
               <RecipientCard
                 key={recipient.id}
                 recipient={recipient}
-                aggregate={aggregates.get(recipient.id)}
                 stats={stats}
                 todayOrder={stats.todayOrder}
                 selected={selectedSet.has(recipient.id)}

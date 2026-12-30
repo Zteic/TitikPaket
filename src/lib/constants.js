@@ -1,5 +1,5 @@
 export const APP_NAME = 'KurirPin'
-export const APP_VERSION = '0.12.0'
+export const APP_VERSION = '0.12.2'
 export const STORAGE_KEY = 'kurirpin.packages.v1'
 export const RECIPIENTS_KEY = 'kurirpin.recipients.v1'
 export const RECIPIENTS_MIGRATION_KEY = 'kurirpin.recipients.migrated.v1'
@@ -70,68 +70,23 @@ export const STATUS = {
   },
 }
 
-// Penilaian per pesanan oleh kurir yang mengantar (Lancar/Oke/Bermasalah).
-// Penilaian keseluruhan penerima adalah agregat 5 penilaian pesanan
-// terakhir. Lihat aturan lengkap di lib/rating.js. Warna card mengikuti
-// agregat itu, jadi satu pesanan bermasalah tidak langsung membuat merah.
-export const RECIPIENT_RATING_ORDER = ['lancar', 'oke', 'bermasalah']
-
+// Data penilaian lama per pesanan tetap dikenali untuk kompatibilitas
+// storage/backup, tetapi sejak v0.12.2 tidak ditampilkan di UI operasional.
+// Penjelasannya hanya ada di Panduan. Lihat lib/rating.js.
 export const RECIPIENT_RATINGS = {
-  lancar: {
-    key: 'lancar',
-    label: 'Lancar',
-    hint: 'Sering memesan, mudah ditemui, sikap baik, COD siap',
-    color: '#10b981',
-    tint: 'rgba(16, 185, 129, 0.07)',
-    badgeBg: '#d1fae5',
-    ink: '#047857',
-    icon: 'check',
-  },
-  oke: {
-    key: 'oke',
-    label: 'Oke',
-    hint: 'Kadang ada kendala, tapi masih wajar',
-    color: '#f97316',
-    tint: 'rgba(249, 115, 22, 0.07)',
-    badgeBg: '#ffedd5',
-    ink: '#c2410c',
-    icon: 'minus',
-  },
-  bermasalah: {
-    key: 'bermasalah',
-    label: 'Bermasalah',
-    hint: 'Sering tidak ada orang, sulit dihubungi, menolak paket/COD',
-    color: '#ef4444',
-    tint: 'rgba(239, 68, 68, 0.07)',
-    badgeBg: '#fee2e2',
-    ink: '#b91c1c',
-    icon: 'alert',
-  },
-}
-
-export const UNRATED_META = {
-  key: 'belum',
-  label: 'Belum dinilai',
-  hint: 'Belum ada penilaian pesanan',
-  color: '#a3a3a3',
-  tint: 'transparent',
-  badgeBg: '#e5e5e5',
-  ink: '#525252',
-  icon: 'minus',
-}
-
-export function ratingMeta(rating) {
-  return RECIPIENT_RATINGS[rating] || UNRATED_META
+  lancar: { key: 'lancar' },
+  oke: { key: 'oke' },
+  bermasalah: { key: 'bermasalah' },
 }
 
 export const RATING_TAGS = [
-  { key: 'ramah', label: 'Ramah' },
-  { key: 'mudah-ditemui', label: 'Mudah ditemui' },
-  { key: 'sering-tidak-di-rumah', label: 'Sering tidak di rumah' },
-  { key: 'sulit-dihubungi', label: 'Sulit dihubungi' },
-  { key: 'cod-tidak-siap', label: 'COD tidak siap' },
-  { key: 'alamat-sulit', label: 'Alamat sulit' },
-  { key: 'minta-titip', label: 'Minta titip' },
+  { key: 'ramah' },
+  { key: 'mudah-ditemui' },
+  { key: 'sering-tidak-di-rumah' },
+  { key: 'sulit-dihubungi' },
+  { key: 'cod-tidak-siap' },
+  { key: 'alamat-sulit' },
+  { key: 'minta-titip' },
 ]
 
 export const TABS = [
