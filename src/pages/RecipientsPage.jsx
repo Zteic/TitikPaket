@@ -268,7 +268,7 @@ export default function RecipientsPage({
         >
           <span
             className="chip-dot"
-            style={{ background: '#94a3b8' }}
+            style={{ background: '#a3a3a3' }}
             aria-hidden="true"
           />
           Belum dinilai

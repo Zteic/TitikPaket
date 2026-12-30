@@ -7,7 +7,7 @@ function pinHtml(status, selected, draft = false, orderNumber = null, offset = n
   const color = draft
     ? '#f59e0b'
     : status === 'saved'
-      ? '#64748b'
+      ? '#737373'
       : STATUS[status]?.color || STATUS.pending.color
   const shift = offset
     ? `;--pin-x:${offset.x}px;--pin-y:${offset.y}px`

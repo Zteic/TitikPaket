@@ -275,6 +275,9 @@ export function applyDisplaySettings(settings) {
     : 'normal'
   root.dataset.theme = theme
   root.dataset.textSize = textSize
+  // Header hitam solid di kedua mode; theme-color mengikuti header.
+  const themeColor = document.querySelector('meta[name="theme-color"]')
+  if (themeColor) themeColor.setAttribute('content', '#000000')
 }
 
 export function saveSettings(settings) {
