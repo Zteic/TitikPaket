@@ -11,14 +11,27 @@
       name="description"
       content="KurirPin - aplikasi pin point peta untuk kurir paket online shop. Tandai lokasi paket, atur status pengantaran, dan susun rute antar terdekat."
     />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#000000" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="apple-touch-icon" href="/TitikPaket/favicon.svg" />
+    <script>
+      // Terapkan tema tersimpan sebelum render agar tidak berkedip.
+      // Kunci sama dengan SETTINGS_KEY di src/lib/constants.js.
+      try {
+        var saved = JSON.parse(
+          localStorage.getItem('kurirpin.settings.v1') || '{}',
+        )
+        document.documentElement.dataset.theme =
+          saved.theme === 'dark' ? 'dark' : 'light'
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light'
+      }
+    </script>
     <title>KurirPin: Pin Point Kurir</title>
-    <script type="module" crossorigin src="/TitikPaket/assets/index-BRJ3Pf7m.js"></script>
-    <link rel="stylesheet" crossorigin href="/TitikPaket/assets/index-zz_7AQRm.css">
+    <script type="module" crossorigin src="/TitikPaket/assets/index-Cmn5_hec.js"></script>
+    <link rel="stylesheet" crossorigin href="/TitikPaket/assets/index-R5gyRd02.css">
   <link rel="manifest" href="/TitikPaket/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/TitikPaket/registerSW.js"></script></head>
   <body>
     <div id="root"></div>
