@@ -11,9 +11,7 @@ import SettingsSheet from './components/SettingsSheet'
 import ToastHost from './components/ToastHost'
 import { usePackages } from './context/packagesContext'
 import { useToast } from './context/toastContext'
-import { STATUS } from './lib/constants'
 import { recipientKey } from './lib/recipient'
-import { aggregateRating } from './lib/rating'
 import { removeProof, removeRecipientPhoto, saveRecipientPhotos } from './lib/proofs'
 import { todayKey } from './lib/schedule'
 import {
@@ -132,16 +130,6 @@ export default function App() {
     [packages, recipientDetailId],
   )
 
-  const detailRecipientAggregate = useMemo(
-    () =>
-      detailRecipient
-        ? aggregateRating(
-            detailRecipient,
-            packages.filter((pkg) => pkg.recipientId === detailRecipient.id),
-          )
-        : null,
-    [detailRecipient, packages],
-  )
 
   const navigationPkg = useMemo(
     () => packages.find((pkg) => pkg.id === navigationId) || null,
@@ -381,10 +369,6 @@ export default function App() {
     notify('Paket dihapus.')
   }
 
-  const handleStatusChange = (id, status) => {
-    setStatus(id, status)
-    notify(`Status diubah: ${STATUS[status]?.label.toLowerCase() || status}.`)
-  }
 
   const handleShowOnMap = (pkg) => {
     setDetailId(null)
@@ -741,6 +725,7 @@ export default function App() {
       />
 
       <DetailSheet
+        key={detailId || 'detail-paket'}
         pkg={detailPkg}
         recipient={detailRecipient}
         open={Boolean(detailPkg)}
@@ -748,12 +733,10 @@ export default function App() {
         onEdit={openEdit}
         onDelete={handleDeletePackage}
         onShowOnMap={handleShowOnMap}
-        onStatusChange={handleStatusChange}
         onUpdate={updatePackage}
         onOpenRecipient={handleOpenRecipientFromPackage}
         onOpenRoute={handleOpenRoutePackage}
         onStartNavigation={handleStartNavigation}
-        recipientAggregate={detailRecipientAggregate}
         myPos={myPos}
       />
 

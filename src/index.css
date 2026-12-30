@@ -241,7 +241,7 @@ select {
 }
 
 .btn--accent {
-  color: #1f2937;
+  color: #171717;
   background: var(--accent);
 }
 
@@ -1038,7 +1038,7 @@ a:focus-visible {
 }
 
 .map-fab--accent {
-  color: #1f2937;
+  color: #171717;
   background: var(--accent);
 }
 
@@ -3783,26 +3783,7 @@ html[data-theme='dark'] .chip:hover:not(.is-active) {
   border-color: #404040;
 }
 
-/* ---------- Rating penerima (manual oleh kurir) ---------- */
-
-.rcp-card {
-  border-left: 5px solid #a3a3a3;
-}
-
-.rcp-card--lancar {
-  border-left-color: #10b981;
-  background: linear-gradient(rgba(16, 185, 129, 0.07), rgba(16, 185, 129, 0.07)), var(--surface);
-}
-
-.rcp-card--oke {
-  border-left-color: #f97316;
-  background: linear-gradient(rgba(249, 115, 22, 0.07), rgba(249, 115, 22, 0.07)), var(--surface);
-}
-
-.rcp-card--bermasalah {
-  border-left-color: #ef4444;
-  background: linear-gradient(rgba(239, 68, 68, 0.07), rgba(239, 68, 68, 0.07)), var(--surface);
-}
+/* Card Paket dan Penerima netral hitam/abu/putih sesuai tema. */
 
 .rcp-title {
   flex-wrap: wrap;
@@ -3811,159 +3792,6 @@ html[data-theme='dark'] .chip:hover:not(.is-active) {
 
 .rcp-title h3 {
   margin-right: auto;
-}
-
-.rating-badge {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  font-size: 0.65625rem;
-  font-weight: 750;
-  white-space: nowrap;
-  border-radius: 999px;
-}
-
-.rating-badge--lancar { color: #047857; background: #d1fae5; }
-.rating-badge--oke { color: #c2410c; background: #ffedd5; }
-.rating-badge--bermasalah { color: #b91c1c; background: #fee2e2; }
-.rating-badge--belum { color: #525252; background: #e5e5e5; }
-
-.rating-control {
-  margin-top: 14px;
-  padding: 12px;
-  background: var(--surface-2, rgba(163, 163, 163, 0.08));
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.rating-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 10px;
-}
-
-.rating-label {
-  margin-bottom: 0;
-}
-
-.rating-reset {
-  font-size: 0.75rem;
-}
-
-.rating-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.rating-option {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 48px;
-  padding: 8px 6px;
-  font-size: 0.8125rem;
-  font-weight: 750;
-  color: var(--text-2);
-  cursor: pointer;
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 12px;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.rating-option--lancar { color: #047857; }
-.rating-option--oke { color: #c2410c; }
-.rating-option--bermasalah { color: #b91c1c; }
-
-.rating-option--lancar.is-active {
-  color: #065f46;
-  background: #d1fae5;
-  border-color: #10b981;
-}
-
-.rating-option--oke.is-active {
-  color: #9a3412;
-  background: #ffedd5;
-  border-color: #f97316;
-}
-
-.rating-option--bermasalah.is-active {
-  color: #991b1b;
-  background: #fee2e2;
-  border-color: #ef4444;
-}
-
-.rating-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.rating-tag {
-  min-height: 38px;
-  padding: 6px 12px;
-  font-size: 0.75rem;
-  font-weight: 650;
-  color: var(--text-2);
-  cursor: pointer;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.rating-tag.is-active {
-  color: #fafafa;
-  background: var(--black);
-  border-color: var(--black);
-}
-
-.rating-note {
-  margin-top: 10px;
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
-html[data-theme='dark'] .rating-badge--lancar { color: #6ee7b7; background: rgba(16, 185, 129, 0.18); }
-html[data-theme='dark'] .rating-badge--oke { color: #fdba74; background: rgba(249, 115, 22, 0.18); }
-html[data-theme='dark'] .rating-badge--bermasalah { color: #fca5a5; background: rgba(239, 68, 68, 0.18); }
-html[data-theme='dark'] .rating-badge--belum { color: #d4d4d4; background: rgba(163, 163, 163, 0.2); }
-
-html[data-theme='dark'] .rating-option--lancar { color: #6ee7b7; }
-html[data-theme='dark'] .rating-option--oke { color: #fdba74; }
-html[data-theme='dark'] .rating-option--bermasalah { color: #fca5a5; }
-
-html[data-theme='dark'] .rating-option--lancar.is-active {
-  color: #a7f3d0;
-  background: rgba(16, 185, 129, 0.22);
-  border-color: #10b981;
-}
-
-html[data-theme='dark'] .rating-option--oke.is-active {
-  color: #fed7aa;
-  background: rgba(249, 115, 22, 0.22);
-  border-color: #f97316;
-}
-
-html[data-theme='dark'] .rating-option--bermasalah.is-active {
-  color: #fecaca;
-  background: rgba(239, 68, 68, 0.22);
-  border-color: #ef4444;
-}
-
-html[data-theme='dark'] .rating-tag.is-active {
-  color: #000000;
-  background: #e5e5e5;
-  border-color: #e5e5e5;
 }
 
 /* ---------- Catatan pribadi, peringatan input, arsip ---------- */
@@ -3992,21 +3820,12 @@ html[data-theme='dark'] .rating-tag.is-active {
   margin-top: 1px;
 }
 
-.form-warning--red {
-  color: #991b1b;
-  background: #fee2e2;
-  border-color: #ef4444;
-}
 
 html[data-theme='dark'] .form-warning {
   color: #fcd34d;
   background: rgba(245, 158, 11, 0.14);
 }
 
-html[data-theme='dark'] .form-warning--red {
-  color: #fca5a5;
-  background: rgba(239, 68, 68, 0.14);
-}
 
 .private-note {
   margin-top: 14px;
@@ -4047,26 +3866,7 @@ html[data-theme='dark'] .form-warning--red {
   margin-top: 1px;
 }
 
-/* ---------- Agregat penilaian, riwayat, sheet antar ---------- */
-
-.rating-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: center;
-  margin-top: 12px;
-}
-
-.rating-summary-text {
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.pkg-rating {
-  display: inline-flex;
-  margin-top: 4px;
-}
+/* ---------- Riwayat dan sheet antar ---------- */
 
 .history-back {
   align-self: flex-start;
@@ -4088,13 +3888,6 @@ html[data-theme='dark'] .form-warning--red {
   white-space: normal;
 }
 
-.history-rating {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  align-items: center;
-  margin-top: 4px;
-}
 
 .delivery-orders {
   display: flex;
@@ -4559,4 +4352,60 @@ html[data-theme='dark'] .dash-next:hover {
   .dash-quick { grid-template-columns: repeat(2, 1fr); }
   .label-map { height: 230px; }
   .reschedule-box .btn-row { flex-wrap: wrap; }
+}
+
+
+/* ---------- Tombol Simpan detail paket ---------- */
+
+.btn--save {
+  color: #ffffff;
+  background: #000000;
+  border-color: #000000;
+}
+
+.btn--save:hover:not(:disabled) {
+  background: #262626;
+}
+
+html[data-theme='dark'] .btn--save {
+  color: #000000;
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+html[data-theme='dark'] .btn--save:hover:not(:disabled) {
+  background: #e5e5e5;
+}
+
+.detail-save-hint {
+  margin-top: 6px;
+}
+
+.detail-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.detail-save-bar span {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.detail-save-bar.is-dirty {
+  border-color: var(--text);
+}
+
+.detail-save-bar.is-dirty span {
+  color: var(--text);
 }

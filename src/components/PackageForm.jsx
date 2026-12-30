@@ -123,7 +123,6 @@ export default function PackageForm({
           recipients={recipients}
           phone={phone}
           excludeId={recipient?.id || null}
-          linkedRecipient={recipient}
           onUseExisting={
             isEdit
               ? null

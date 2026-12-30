@@ -102,8 +102,11 @@ export default function GuideSheet({ open, onClose }) {
               <div>
                 <strong>Selesaikan dan cadangkan</strong>
                 <p>
-                  Perbarui status, simpan foto bukti bila perlu, dan buat backup
-                  rutin dari Pengaturan.
+                  Di detail paket, ketukan status hanya memilih sementara dan
+                  belum tercatat. Tekan tombol Simpan untuk menerapkan
+                  perubahan; riwayat percobaan antar hanya bertambah dari
+                  perubahan yang disimpan. Simpan foto bukti bila perlu, dan
+                  buat backup rutin dari Pengaturan.
                 </p>
               </div>
             </li>
@@ -166,33 +169,38 @@ export default function GuideSheet({ open, onClose }) {
         <div className="divider" />
 
         <section>
-          <h3 className="section-title">Penilaian penerima</h3>
+          <h3 className="section-title">Arti Lancar, Oke, dan Bermasalah</h3>
           <p className="note">
-            Setiap pengiriman yang selesai bisa Anda nilai di detail paket:{' '}
-            <strong>Lancar</strong>, <strong>Oke</strong>, atau{' '}
-            <strong>Bermasalah</strong>, dengan label alasan opsional.
-            Penilaian keseluruhan penerima dihitung otomatis dari{' '}
-            <strong>5 penilaian pesanan terakhir</strong> dan menentukan warna
-            card di tab Penerima dan Paket: <strong>merah Bermasalah</strong>{' '}
-            hanya bila minimal 2 dari 5 bermasalah,{' '}
-            <strong>hijau Lancar</strong> bila minimal 3 penilaian tanpa
-            bermasalah dan mayoritas lancar, <strong>oranye Oke</strong> bila
-            sudah dinilai tapi belum memenuhi keduanya (baru 1x bermasalah
-            belum merah), dan abu-abu Belum dinilai. Jadi satu pesanan buruk
-            tidak langsung menghakimi penerima, dan penilaian lama yang
-            keluar dari 5 terakhir membuat penerima bisa pulih jadi oke atau
-            lancar. Penilaian tiap pesanan terlihat di tombol{' '}
-            <strong>Riwayat</strong> pada data penerima. Penilaian ini
-            pribadi, ikut backup JSON, tidak masuk ekspor CSV, dan tidak
-            ditampilkan ke penerima. Di data penerima juga ada{' '}
+            Tiga istilah ini adalah penilaian pengalaman pengantaran untuk
+            satu pesanan: <strong>Lancar</strong> berarti pengantaran berjalan
+            mulus, penerima mudah ditemui, dan pembayaran siap;{' '}
+            <strong>Oke</strong> berarti ada kendala kecil yang masih wajar;{' '}
+            <strong>Bermasalah</strong> berarti pengantaran sering terkendala,
+            misalnya penerima tidak ada, sulit dihubungi, atau menolak paket
+            maupun COD. Gambaran keseluruhan seorang penerima dibaca dari{' '}
+            <strong>5 penilaian pesanan terakhir</strong>: disebut Bermasalah
+            hanya bila minimal 2 dari 5 bermasalah, disebut Lancar bila
+            minimal 3 penilaian tanpa bermasalah dan mayoritas lancar, dan
+            disebut Oke bila sudah ada penilaian tetapi belum memenuhi
+            keduanya, termasuk baru 1 kali bermasalah. Jadi satu pesanan
+            buruk tidak langsung memberi label buruk, dan penilaian lama yang
+            keluar dari 5 terakhir membuat gambaran penerima bisa membaik.
+            Sejak versi ini informasi Lancar, Oke, dan Bermasalah{' '}
+            <strong>
+              tidak ditampilkan di card, detail paket, data penerima, maupun
+              Dashboard
+            </strong>
+            ; penjelasannya hanya ada di Panduan ini. Data penilaian lama
+            tetap tersimpan di perangkat dan ikut backup JSON untuk
+            kompatibilitas, tidak masuk ekspor CSV, dan tidak ditampilkan ke
+            penerima. Di data penerima tetap ada{' '}
             <strong>catatan pribadi kurir</strong> yang tidak ikut ekspor, dan
             tombol <strong>Arsipkan</strong> untuk penerima yang sudah pindah
-            atau lama tidak memesan. Riwayatnya tetap tersimpan dan bisa
+            atau lama tidak memesan; riwayatnya tetap tersimpan dan bisa
             dipulihkan dari filter Arsip. Saat menginput paket, aplikasi
-            mengingatkan bila agregat penerima Bermasalah atau nomor HP
-            sudah dipakai penerima lain. Mengetuk pin di tab Peta membuka
-            sheet antar yang ringkas: hanya alamat, paket hari ini, dan
-            tombol Telepon, WhatsApp, serta Navigasi.
+            mengingatkan bila nomor HP sudah dipakai penerima lain. Mengetuk
+            pin di tab Peta membuka sheet antar yang ringkas: hanya alamat,
+            paket hari ini, dan tombol Telepon, WhatsApp, serta Navigasi.
           </p>
         </section>
 

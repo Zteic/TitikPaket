@@ -36,25 +36,22 @@ dan ekspor laporan CSV dari halaman Laporan & jadwal.
 Nominal COD lama yang tertulis di catatan paket (mis. `COD Rp85.000`) otomatis
 dibaca menjadi nominal terstruktur saat data dimuat.
 
-Setiap pengiriman selesai bisa dinilai kurir per pesanan: Lancar, Oke,
-atau Bermasalah, lengkap dengan label alasan opsional. Penilaian
-keseluruhan penerima adalah agregat 5 penilaian pesanan terakhir: merah
-Bermasalah hanya bila minimal 2 dari 5 bermasalah, hijau Lancar bila
-minimal 3 penilaian tanpa bermasalah dan mayoritas lancar, oranye Oke
-bila sudah dinilai tapi belum memenuhi keduanya, abu-abu bila belum
-dinilai. Warna card di tab Penerima dan Paket mengikuti agregat itu dan
-bisa disaring per warna di tab Penerima; penilaian tiap pesanan terlihat
-di sheet Riwayat dari data penerima. Penilaian bersifat pribadi, ikut
-backup JSON, dan tidak masuk ekspor CSV. Rating manual lama (sebelum
-v0.8) dipertahankan sebagai penilaian awal sampai pesanan dinilai.
+Istilah Lancar, Oke, dan Bermasalah dijelaskan di Panduan aplikasi
+sebagai penilaian pengalaman pengantaran per pesanan dengan gambaran
+keseluruhan dari 5 penilaian terakhir. Informasi itu tidak ditampilkan
+di card, detail paket, data penerima, maupun Dashboard. Data penilaian
+lama tetap tersimpan dan ikut backup JSON untuk kompatibilitas, dan
+tidak masuk ekspor CSV. Di detail paket, perubahan status, alasan
+gagal, dan jadwal ulang baru diterapkan setelah tombol Simpan ditekan;
+riwayat percobaan antar hanya mencatat perubahan yang disimpan.
 
 Setiap penerima juga bisa diberi catatan pribadi kurir (terpisah dari
 catatan paket, tidak tampil di card, tidak ikut ekspor CSV) dan diarsipkan
 bila sudah pindah atau lama tidak memesan, tanpa menghapus riwayatnya.
 Penerima terarsip tersembunyi dari daftar utama dan bisa dipulihkan dari
 filter Arsip; membuat paket baru untuknya memulihkannya otomatis. Saat
-menginput paket, aplikasi memberi peringatan bila agregat penerima
-Bermasalah atau nomor HP sudah dipakai penerima lain. Sheet penerima dari
+menginput paket, aplikasi memberi peringatan bila nomor HP sudah
+dipakai penerima lain. Sheet penerima dari
 tab Peta adalah mode antar yang ringkas (alamat, paket hari ini,
 Telepon/WhatsApp/Navigasi), sedangkan dari tab Penerima menampilkan data
 lengkap.

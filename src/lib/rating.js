@@ -13,9 +13,9 @@ import { RATING_TAGS, RECIPIENT_RATINGS } from './constants'
 // oke/lancar seiring pengiriman berikutnya dinilai lagi.
 //
 // Migrasi: rating manual lama di penerima (v0.6) diperlakukan sebagai satu
-// penilaian awal. Selama belum ada penilaian pesanan, warna lama tetap
-// tampil apa adanya; setelah kurir menilai pesanan, penilaian awal ikut
-// dihitung sebagai satu entri tertua sampai terdorong keluar jendela 5.
+// penilaian awal dan ikut dihitung sebagai entri tertua sampai terdorong
+// keluar jendela 5. Sejak v0.12.2 hasil agregat ini tidak ditampilkan di
+// UI operasional; modul dipertahankan untuk kompatibilitas data lama.
 
 export const RATING_WINDOW = 5
 
@@ -152,7 +152,7 @@ export function aggregateRating(recipient, packages) {
   }
 }
 
-// Peta agregat untuk semua penerima sekaligus (card Paket & Penerima).
+// Peta agregat untuk semua penerima sekaligus.
 export function aggregateRatingsByRecipient(recipients, packages) {
   const byRecipient = new Map()
   ;(packages || []).forEach((pkg) => {

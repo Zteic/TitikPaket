@@ -4,11 +4,15 @@ import Icon from './Icon'
 import ProofPhotoButton from './ProofPhotoButton'
 import StatusBadge from './StatusBadge'
 import StatusPicker from './StatusPicker'
-import RatingControl, { RatingBadge } from './RatingControl'
 import { FAILURE_REASONS } from '../lib/constants'
 import { distanceMeters, formatDistance, googleMapsNavigateUrl, isActiveDelivery } from '../lib/geo'
 import { formatScheduleDate, tomorrowKey } from '../lib/schedule'
 import { attemptLabel } from '../lib/attempts'
+import {
+  createDetailDraft,
+  detailSaveAction,
+  isDetailDraftDirty,
+} from '../lib/detailDraft'
 import { usePackages } from '../context/packagesContext'
 import { useToast } from '../context/toastContext'
 import { telLink, waLink, formatDate, formatRupiah } from '../lib/utils'
@@ -21,23 +25,63 @@ export default function DetailSheet({
   onEdit,
   onDelete,
   onShowOnMap,
-  onStatusChange,
   onUpdate,
   onOpenRecipient,
   onOpenRoute,
   onStartNavigation,
-  recipientAggregate,
   myPos,
 }) {
   const { reschedulePackage } = usePackages()
   const { notify } = useToast()
   const [rescheduleDate, setRescheduleDate] = useState(tomorrowKey())
+  // Draft perubahan detail paket: ketukan status/alasan/jadwal ulang hanya
+  // memilih sementara. Data dan riwayat percobaan baru berubah sekali saat
+  // tombol Simpan ditekan. Komponen diberi key per paket di App, jadi
+  // menutup lalu membuka sheet membuang draft dan mulai dari data tersimpan.
+  const [draftStatus, setDraftStatus] = useState(
+    () => createDetailDraft(pkg).status,
+  )
+  const [draftFailureReason, setDraftFailureReason] = useState(
+    () => createDetailDraft(pkg).failureReason,
+  )
+  const [draftReschedule, setDraftReschedule] = useState(null)
+
+
   if (!pkg) return null
   const distance = myPos ? distanceMeters(myPos, pkg) : null
   const active = isActiveDelivery(pkg)
   const linked = Boolean(recipient)
   const wa = linked ? null : waLink(pkg.phone)
   const tel = linked ? null : telLink(pkg.phone)
+  const draft = {
+    status: draftStatus,
+    failureReason: draftFailureReason,
+    rescheduleDate: draftReschedule,
+  }
+  const dirty = isDetailDraftDirty(pkg, draft)
+
+  const pickStatus = (status) => {
+    setDraftStatus(status)
+    if (status !== 'failed') setDraftReschedule(null)
+  }
+
+  const saveChanges = () => {
+    const action = detailSaveAction(pkg, draft)
+    if (!action) return
+    if (action.type === 'reschedule') {
+      if (reschedulePackage(pkg.id, action.date)) {
+        notify(
+          action.date === tomorrowKey()
+            ? `${pkg.name} dijadwalkan ulang besok.`
+            : `${pkg.name} dijadwalkan ulang ${formatScheduleDate(action.date)}.`,
+        )
+        onClose()
+      }
+      return
+    }
+    onUpdate?.(pkg.id, action.patch)
+    notify('Perubahan tersimpan.')
+  }
 
   return (
     <Sheet open={open} title="Detail paket" onClose={onClose}>
@@ -135,16 +179,19 @@ export default function DetailSheet({
         <div className="divider" />
 
         <span className="field-label">Status pengantaran</span>
-        <StatusPicker value={pkg.status} onChange={(status) => onStatusChange(pkg.id, status)} />
+        <StatusPicker value={draftStatus} onChange={pickStatus} />
+        <p className="field-hint detail-save-hint" role="status">
+          {dirty
+            ? 'Perubahan belum tersimpan. Tekan Simpan untuk menerapkan.'
+            : 'Ketuk status untuk memilih, lalu tekan Simpan. Pilihan yang belum disimpan tidak tercatat di riwayat.'}
+        </p>
 
-        {pkg.status === 'failed' ? (
+        {draftStatus === 'failed' ? (
           <label className="field fail-field">
             <span className="field-label">Alasan gagal antar</span>
             <select
-              value={pkg.failureReason || ''}
-              onChange={(event) =>
-                onUpdate?.(pkg.id, { failureReason: event.target.value })
-              }
+              value={draftFailureReason}
+              onChange={(event) => setDraftFailureReason(event.target.value)}
             >
               <option value="">Pilih alasan...</option>
               {FAILURE_REASONS.map((reason) => (
@@ -156,19 +203,19 @@ export default function DetailSheet({
           </label>
         ) : null}
 
-        {pkg.status === 'failed' ? (
+        {pkg.status === 'failed' && draftStatus === 'failed' ? (
           <div className="reschedule-box">
             <span className="field-label">Jadwalkan ulang pengantaran</span>
             <div className="btn-row">
               <button
                 type="button"
-                className="btn btn--accent btn--sm"
-                onClick={() => {
-                  if (reschedulePackage(pkg.id, tomorrowKey())) {
-                    notify(`${pkg.name} dijadwalkan ulang besok.`)
-                    onClose()
-                  }
-                }}
+                className={`btn btn--sm ${draftReschedule === tomorrowKey() ? 'btn--dark' : 'btn--ghost'}`}
+                aria-pressed={draftReschedule === tomorrowKey()}
+                onClick={() =>
+                  setDraftReschedule((prev) =>
+                    prev === tomorrowKey() ? null : tomorrowKey(),
+                  )
+                }
               >
                 <Icon name="calendar" size={16} />
                 Besok
@@ -182,22 +229,42 @@ export default function DetailSheet({
               />
               <button
                 type="button"
-                className="btn btn--ghost btn--sm"
+                className={`btn btn--sm ${draftReschedule && draftReschedule === rescheduleDate && rescheduleDate !== tomorrowKey() ? 'btn--dark' : 'btn--ghost'}`}
+                aria-pressed={Boolean(
+                  draftReschedule && draftReschedule === rescheduleDate,
+                )}
                 disabled={!rescheduleDate}
-                onClick={() => {
-                  if (reschedulePackage(pkg.id, rescheduleDate)) {
-                    notify(
-                      `${pkg.name} dijadwalkan ulang ${formatScheduleDate(rescheduleDate)}.`,
-                    )
-                    onClose()
-                  }
-                }}
+                onClick={() =>
+                  setDraftReschedule((prev) =>
+                    prev === rescheduleDate ? null : rescheduleDate,
+                  )
+                }
               >
-                Jadwalkan
+                Pilih tanggal
               </button>
             </div>
+            <p className="field-hint">
+              {draftReschedule
+                ? `Jadwal ulang ke ${formatScheduleDate(draftReschedule)} belum tersimpan. Tekan Simpan untuk menerapkan.`
+                : 'Pilih Besok atau tanggal lain, lalu tekan Simpan.'}
+            </p>
           </div>
         ) : null}
+
+        <div className={`detail-save-bar ${dirty ? 'is-dirty' : ''}`}>
+          <span role="status">
+            {dirty ? 'Ada perubahan belum tersimpan' : 'Tidak ada perubahan'}
+          </span>
+          <button
+            type="button"
+            className="btn btn--save"
+            onClick={saveChanges}
+            disabled={!dirty}
+          >
+            <Icon name="check" size={16} strokeWidth={2.4} />
+            Simpan
+          </button>
+        </div>
 
         {pkg.attempts?.length ? (
           <div className="attempts-box">
@@ -213,16 +280,6 @@ export default function DetailSheet({
           </div>
         ) : null}
 
-        {!active && recipient ? (
-          <>
-            <RatingControl pkg={pkg} onRate={onUpdate} />
-            {recipientAggregate ? (
-              <div className="rating-summary">
-                <RatingBadge rating={recipientAggregate.rating} />
-              </div>
-            ) : null}
-          </>
-        ) : null}
 
         {!active ? (
           <div className="detail-proof">
