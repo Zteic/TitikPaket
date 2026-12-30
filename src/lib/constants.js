@@ -113,10 +113,10 @@ export const UNRATED_META = {
   key: 'belum',
   label: 'Belum dinilai',
   hint: 'Belum ada penilaian pesanan',
-  color: '#94a3b8',
+  color: '#a3a3a3',
   tint: 'transparent',
-  badgeBg: '#e2e8f0',
-  ink: '#475569',
+  badgeBg: '#e5e5e5',
+  ink: '#525252',
   icon: 'minus',
 }
 

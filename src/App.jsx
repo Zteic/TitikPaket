@@ -44,6 +44,8 @@ export default function App() {
     updateRecipient,
     removeRecipient,
     ensureTodayDeliveries,
+    settings,
+    setTheme,
   } = usePackages()
   const { notify } = useToast()
 
@@ -641,6 +643,22 @@ export default function App() {
           <strong>KurirPin</strong>
           <span>Pin point kurir paket</span>
         </div>
+        <button
+          type="button"
+          className="header-btn header-btn--theme"
+          onClick={() =>
+            setTheme(settings.theme === 'dark' ? 'light' : 'dark')
+          }
+          aria-label={
+            settings.theme === 'dark'
+              ? 'Ubah ke mode terang'
+              : 'Ubah ke mode gelap'
+          }
+          aria-pressed={settings.theme === 'dark'}
+          title={settings.theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+        >
+          <Icon name={settings.theme === 'dark' ? 'sun' : 'moon'} size={21} />
+        </button>
         <button
           type="button"
           className="header-btn"

@@ -11,11 +11,24 @@
       name="description"
       content="KurirPin - aplikasi pin point peta untuk kurir paket online shop. Tandai lokasi paket, atur status pengantaran, dan susun rute antar terdekat."
     />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#000000" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <script>
+      // Terapkan tema tersimpan sebelum render agar tidak berkedip.
+      // Kunci sama dengan SETTINGS_KEY di src/lib/constants.js.
+      try {
+        var saved = JSON.parse(
+          localStorage.getItem('kurirpin.settings.v1') || '{}',
+        )
+        document.documentElement.dataset.theme =
+          saved.theme === 'dark' ? 'dark' : 'light'
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light'
+      }
+    </script>
     <title>KurirPin: Pin Point Kurir</title>
   </head>
   <body>
